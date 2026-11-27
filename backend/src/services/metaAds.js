@@ -14,13 +14,13 @@ const getSetting = (key, fallback) => {
 const API = 'https://graph.facebook.com/v21.0';
 const CACHE_MS = 10 * 60 * 1000;
 
-// Ustawienia kampanii z 18.11.2026 — to, co faktycznie poszło do Meta.
+// Ustawienia kampanii z 18.11.2026 (koniec przesunięty 27.11 na 4.12) — to, co faktycznie poszło do Meta.
 const DOMYSLNA = {
   campaignId: '120253743872800392',
   nazwa: '21P_LEADY_DARMOWA_KONCEPCJA_LIS2026',
   budzet: 1500,
   start: '2026-11-18',
-  koniec: '2026-12-01',
+  koniec: '2026-12-04',
   celKosztuLeada: 60,
 };
 
