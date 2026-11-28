@@ -200,4 +200,17 @@ async function pobierz({ odswiez = false } = {}) {
   return dane;
 }
 
-module.exports = { pobierz, liczLeady, wiersz, tempo, lead, DOMYSLNA };
+/**
+ * Same leady kampanii — lżejsze niż pobierz() (bez statystyk), do sprawdzania co kilka minut,
+ * czy wpadł ktoś nowy. Bez tokenu zwraca pustą listę.
+ */
+async function pobierzSameLeady() {
+  const s = ustawienia();
+  if (!s.token) return [];
+  const reklamy = await graph(`/${s.campaignId}/ads`, { fields: 'id,name', limit: '50' }, s.token);
+  const { leady, leadyBlad } = await pobierzLeady(reklamy.data || [], s.token);
+  if (leadyBlad) throw new Error(leadyBlad);
+  return leady;
+}
+
+module.exports = { pobierz, pobierzSameLeady, liczLeady, wiersz, tempo, lead, DOMYSLNA };

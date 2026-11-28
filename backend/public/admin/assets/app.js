@@ -230,6 +230,240 @@ const scoreTag = (s) =>
 
 const views = {};
 
+/* --- Plan dnia ---
+   Wszystko z datą w jednym miejscu: Twoje zadania i przypomnienia, spotkania,
+   terminy projektów. Na telefonie (ikona na ekranie początkowym) przychodzą
+   powiadomienia: przed terminami, o nowych leadach i rano plan na dziś. */
+
+const dzienLokalny = (d = new Date()) => d.toLocaleDateString('sv-SE');
+const dodajDzien = (dzien, n) => {
+  const [r, m, d] = dzien.split('-').map(Number);
+  return dzienLokalny(new Date(r, m - 1, d + n));
+};
+const czyAplikacja = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const czyIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+let trybPlanu = 'dzis';
+
+const TYP_PLANU = { spotkanie: ['spotkanie', 'ok'], termin: ['termin', 'warn'], zadanie: ['', ''] };
+
+function pozycjaPlanu(p) {
+  const [etykieta, kolor] = TYP_PLANU[p.typ] || ['', ''];
+  const tytul = p.link ? `<a href="${esc(p.link)}">${esc(p.title)}</a>` : esc(p.title);
+  return `<div class="planItem${p.done ? ' done' : ''}${p.zalegle ? ' zalegle' : ''}" data-plan="${esc(p.planId || '')}">
+    ${p.edytowalne
+      ? `<input type="checkbox" class="planCheck" data-odhacz="${p.planId}" ${p.done ? 'checked' : ''} aria-label="Zrobione">`
+      : `<span class="planDot ${kolor}"></span>`}
+    <time>${p.time ? esc(p.time) : '—'}</time>
+    <div class="planBody">
+      <div class="planTitle">${tytul}${etykieta ? ` <span class="tag ${kolor}">${etykieta}</span>` : ''}${p.zalegle ? ` <span class="tag bad">z ${esc(p.day.slice(5).split('-').reverse().join('.'))}</span>` : ''}</div>
+      ${p.notes ? `<div class="muted small">${esc(String(p.notes).slice(0, 200))}</div>` : ''}
+    </div>
+    ${p.edytowalne ? `<button class="btn ghost sm planEdit" type="button" data-edytuj="${p.planId}" aria-label="Edytuj" title="Edytuj">✎</button>` : ''}
+  </div>`;
+}
+
+function planModal(prefill = {}, id = null) {
+  openModal(id ? 'Edytuj wpis' : 'Nowy wpis w planie', `
+    <label class="f">Co masz zrobić<input name="title" required value="${esc(prefill.title || '')}" placeholder="np. Zadzwonić do Dudka"></label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <label class="f">Dzień<input type="date" name="day" required value="${esc(prefill.day || dzienLokalny())}"></label>
+      <label class="f">Godzina (przypomnienie)<input type="time" name="time" value="${esc(prefill.time || '')}"></label>
+    </div>
+    <label class="f">Notatka<textarea name="notes" style="min-height:4.5rem">${esc(prefill.notes || '')}</textarea></label>
+    ${id ? '<button type="button" class="btn ghost sm" id="planUsun">Usuń wpis</button>' : ''}`,
+    async (data) => {
+      const body = { title: data.title, day: data.day, time: data.time || null, notes: data.notes || '' };
+      if (id) await api(`/plan/pozycje/${id}`, { method: 'PATCH', body });
+      else await api('/plan/pozycje', { method: 'POST', body: { ...body, source: prefill.source, ref: prefill.ref } });
+      toast(data.time ? `Zapisano — przypomnę przed ${data.time}.` : 'Zapisano w planie.');
+      if (location.hash.startsWith('#/plan')) render();
+    });
+  const usunBtn = $('#planUsun');
+  if (usunBtn) usunBtn.onclick = async () => {
+    if (!confirm('Usunąć ten wpis?')) return;
+    await api(`/plan/pozycje/${id}`, { method: 'DELETE' });
+    modal.close();
+    toast('Usunięto.');
+    render();
+  };
+}
+
+const b64NaBajty = (b64) => {
+  const s = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(s, (c) => c.charCodeAt(0));
+};
+
+async function subskrypcjaTegoUrzadzenia() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
+  const reg = await navigator.serviceWorker.getRegistration('/admin/');
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+
+async function wlaczPowiadomienia() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    throw new Error(czyIOS() && !czyAplikacja()
+      ? 'Na iPhonie najpierw dodaj panel do ekranu początkowego i otwórz go z ikony.'
+      : 'Ta przeglądarka nie obsługuje powiadomień push.');
+  }
+  const zgoda = await Notification.requestPermission();
+  if (zgoda !== 'granted') throw new Error('Powiadomienia są zablokowane. Włącz je w Ustawieniach telefonu → Powiadomienia → 21project.');
+  const reg = await navigator.serviceWorker.register('/admin/sw.js', { scope: '/admin/' });
+  await navigator.serviceWorker.ready;
+  const { kluczPubliczny } = await api('/plan/push');
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64NaBajty(kluczPubliczny) });
+  await api('/plan/push/subskrypcja', { method: 'POST', body: { subscription: sub.toJSON() } });
+}
+
+function kartaPowiadomien(maSub, urzadzen) {
+  if (maSub) {
+    return `<div class="card planPush ok"><div class="row" style="justify-content:space-between;gap:10px">
+      <span>Powiadomienia na tym urządzeniu: <b>włączone</b>${urzadzen > 1 ? ` (urządzeń: ${urzadzen})` : ''}.</span>
+      <button class="btn ghost sm" type="button" id="pushTest">Wyślij próbne</button></div></div>`;
+  }
+  if (czyIOS() && !czyAplikacja()) {
+    return `<div class="card planPush"><h3>Zrób z panelu aplikację na iPhonie</h3>
+      <ol class="small" style="margin:6px 0 0 18px;line-height:1.7">
+        <li>W Safari stuknij <b>Udostępnij</b> (kwadrat ze strzałką).</li>
+        <li>Wybierz <b>Do ekranu początkowego</b> → <b>Dodaj</b>.</li>
+        <li>Otwórz panel z nowej ikony <b>21project</b> i wejdź w <b>Plan dnia</b>.</li>
+        <li>Stuknij <b>Włącz powiadomienia</b> i zezwól.</li>
+      </ol></div>`;
+  }
+  return `<div class="card planPush"><div class="row" style="justify-content:space-between;gap:10px">
+    <span>Włącz powiadomienia — przypomnienia przed terminami, nowe leady i plan na rano.</span>
+    <button class="btn sm" type="button" id="pushWlacz">Włącz powiadomienia</button></div></div>`;
+}
+
+views['/plan'] = async () => {
+  view.innerHTML = '<div class="empty">Wczytywanie…</div>';
+  const dzis = dzienLokalny();
+  const od = trybPlanu === 'jutro' ? dodajDzien(dzis, 1) : dzis;
+  const doDnia = trybPlanu === 'tydzien' ? dodajDzien(dzis, 6) : od;
+  const [d, push, sub] = await Promise.all([
+    api(`/plan?od=${od}&do=${doDnia}`),
+    api('/plan/push').catch(() => ({ urzadzen: 0 })),
+    subskrypcjaTegoUrzadzenia().catch(() => null),
+  ]);
+
+  const dni = Object.entries(d.dni);
+  const sekcjaDnia = ([dzien, lista]) => `<div class="day planDay">
+    <h4>${dzien === dzis ? 'Dziś · ' : dzien === dodajDzien(dzis, 1) ? 'Jutro · ' : ''}${dayName(dzien)}</h4>
+    ${lista.length ? lista.map(pozycjaPlanu).join('') : '<div class="muted small">Nic nie zaplanowane.</div>'}
+  </div>`;
+
+  view.innerHTML = `
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div><h1 class="page">Plan dnia</h1>
+      <p class="sub">${esc(dayName(dzis))} · spotkania, zadania, terminy projektów i przypomnienia.</p></div>
+      <button class="btn" type="button" id="planNowy">Nowy wpis</button>
+    </div>
+    <div class="row planTabs" style="margin-bottom:16px">
+      ${[['dzis', 'Dziś'], ['jutro', 'Jutro'], ['tydzien', '7 dni']].map(([k, t]) =>
+        `<button class="btn sm ${trybPlanu === k ? '' : 'ghost'}" type="button" data-tryb="${k}">${t}</button>`).join('')}
+    </div>
+    ${kartaPowiadomien(Boolean(sub), push.urzadzen)}
+    <form class="card planSzybki" id="planSzybki">
+      <input class="inp" name="title" placeholder="Szybko dopisz: np. 14:30 telefon do Sorex" autocomplete="off" required>
+      <input class="inp" type="time" name="time" aria-label="Godzina">
+      <button class="btn" type="submit">Dodaj</button>
+    </form>
+    ${trybPlanu === 'dzis' ? '<div id="asystentBox"><div class="card"><h3>Co dziś zrobić</h3><div class="muted small">Asystent przegląda leady, wyceny i projekty…</div></div></div>' : ''}
+    ${d.googleError && d.googleError !== 'not_connected' ? `<div class="notice warn">Google Calendar: ${esc(d.googleError)}</div>` : ''}
+    ${d.zalegle?.length ? `<div class="day planDay"><h4>Zaległe — zrób albo przenieś</h4>${d.zalegle.map(pozycjaPlanu).join('')}</div>` : ''}
+    ${dni.map(sekcjaDnia).join('')}`;
+
+  $('#planNowy').onclick = () => planModal({ day: od });
+  view.querySelectorAll('[data-tryb]').forEach((b) => { b.onclick = () => { trybPlanu = b.dataset.tryb; render(); }; });
+  $('#planSzybki').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    let title = String(f.get('title') || '').trim();
+    let time = f.get('time') || null;
+    // „14:30 telefon do Sorex” — godzina na początku tekstu też się liczy.
+    const m = title.match(/^(\d{1,2})[:.](\d{2})\s+(.+)$/);
+    if (m && !time) { time = `${m[1].padStart(2, '0')}:${m[2]}`; title = m[3]; }
+    try {
+      await api('/plan/pozycje', { method: 'POST', body: { title, time, day: od } });
+      toast(time ? `Dodano — przypomnę przed ${time}.` : 'Dodano do planu.');
+      render();
+    } catch (err) { toast(err.message, true); }
+  };
+  view.querySelectorAll('[data-odhacz]').forEach((c) => {
+    c.onchange = async () => {
+      c.closest('.planItem').classList.toggle('done', c.checked);
+      try { await api(`/plan/pozycje/${c.dataset.odhacz}`, { method: 'PATCH', body: { done: c.checked } }); }
+      catch (err) { toast(err.message, true); c.checked = !c.checked; }
+    };
+  });
+  const wszystkie = [...dni.flatMap(([, l]) => l), ...(d.zalegle || [])];
+  view.querySelectorAll('[data-edytuj]').forEach((b) => {
+    b.onclick = () => {
+      const p = wszystkie.find((x) => String(x.planId) === b.dataset.edytuj);
+      if (p) planModal({ title: p.title, day: p.day, time: p.time, notes: p.notes }, p.planId);
+    };
+  });
+  const wlacz = $('#pushWlacz');
+  if (wlacz) wlacz.onclick = async () => {
+    wlacz.disabled = true;
+    try { await wlaczPowiadomienia(); toast('Powiadomienia włączone.'); render(); }
+    catch (err) { toast(err.message, true); wlacz.disabled = false; }
+  };
+  const test = $('#pushTest');
+  if (test) test.onclick = async () => {
+    try { const r = await api('/plan/push/test', { method: 'POST' }); toast(`Wysłano na ${r.wyslano} z ${r.urzadzen} urządzeń.`); }
+    catch (err) { toast(err.message, true); }
+  };
+  if (trybPlanu === 'dzis') zaladujAsystenta(false);
+  odswiezajCo(300, () => !document.activeElement?.matches?.('#planSzybki input'));
+};
+
+async function zaladujAsystenta(odswiez) {
+  const box = $('#asystentBox');
+  if (!box) return;
+  try {
+    const a = await api(`/plan/asystent${odswiez ? '?odswiez=1' : ''}`);
+    if (!$('#asystentBox')) return;
+    box.innerHTML = `<div class="card asystent">
+      <div class="row" style="justify-content:space-between;gap:10px;margin-bottom:6px">
+        <h3 style="margin:0">Co dziś zrobić</h3>
+        <button class="btn ghost sm" type="button" id="asystentOdswiez">Odśwież</button>
+      </div>
+      ${a.lista.length ? a.lista.map((s) => `<div class="asystentItem p${s.priorytet}">
+          <div class="planBody">
+            <div class="planTitle">${s.link ? `<a href="${esc(s.link)}">${esc(s.tytul)}</a>` : esc(s.tytul)}</div>
+            <div class="muted small">${esc(s.powod)}</div>
+          </div>
+          <div class="row" style="gap:6px;flex:none">
+            <button class="btn sm" type="button" data-sug-dodaj="${esc(s.klucz)}">Do planu</button>
+            <button class="btn ghost sm" type="button" data-sug-odrzuc="${esc(s.klucz)}" aria-label="Odrzuć">✕</button>
+          </div>
+        </div>`).join('')
+        : '<div class="muted small">Na dziś nic pilnego — leady obsłużone, terminy pod kontrolą.</div>'}
+      <div class="muted small" style="margin-top:8px">${a.ai ? 'Ułożone przez AI z danych panelu' : 'Wyliczone z danych panelu'} · ${relTime(a.ts)}</div>
+    </div>`;
+    $('#asystentOdswiez').onclick = () => { box.querySelector('.asystent').style.opacity = '.5'; zaladujAsystenta(true); };
+    box.querySelectorAll('[data-sug-dodaj]').forEach((b) => {
+      b.onclick = async () => {
+        const s = a.lista.find((x) => x.klucz === b.dataset.sugDodaj);
+        try {
+          await api('/plan/asystent/dodaj', { method: 'POST', body: { klucz: s.klucz, tytul: s.tytul, powod: s.powod } });
+          toast('Dodano do planu na dziś.');
+          render();
+        } catch (err) { toast(err.message, true); }
+      };
+    });
+    box.querySelectorAll('[data-sug-odrzuc]').forEach((b) => {
+      b.onclick = async () => {
+        b.closest('.asystentItem').remove();
+        try { await api('/plan/asystent/odrzuc', { method: 'POST', body: { klucz: b.dataset.sugOdrzuc } }); } catch { /* nic */ }
+      };
+    });
+  } catch (err) {
+    box.innerHTML = `<div class="notice warn">Asystent: ${esc(err.message)}</div>`;
+  }
+}
+
 /* --- Pulpit --- */
 /**
  * Panel wylogowuje i rozłącza Google z jednego powodu naraz: hosting kasuje
@@ -618,7 +852,10 @@ function karteczkaLeada(l, statusy) {
     </label>
     <div class="row" style="justify-content:space-between;margin-top:8px">
       <span class="sub" data-zapis>${l.notatkaZmieniona ? `zapisano ${relTime(l.notatkaZmieniona)}` : ''}</span>
-      <button class="btn sm" type="button" data-zapisz>Zapisz notatkę</button>
+      <span class="row" style="gap:6px">
+        <button class="btn ghost sm" type="button" data-zaplanuj data-imie="${esc(l.imie || '')}" data-tel="${esc(l.telefon || '')}">Zaplanuj</button>
+        <button class="btn sm" type="button" data-zapisz>Zapisz notatkę</button>
+      </span>
     </div>
   </div>`;
 }
@@ -649,6 +886,13 @@ function wireKarteczki() {
       zapisz(karta, { status: e.target.value });
     };
     karta.querySelector('[data-zapisz]').onclick = () => zapisz(karta, { notatka: pole.value });
+    // Termin przy leadzie → wpis w planie dnia z przypomnieniem na telefon.
+    const plan = karta.querySelector('[data-zaplanuj]');
+    plan.onclick = () => planModal({
+      title: `Zadzwonić: ${plan.dataset.imie || 'lead z reklamy'}`,
+      notes: [plan.dataset.tel, pole.value].filter(Boolean).join(' · '),
+      day: dodajDzien(dzienLokalny(), 1), time: '10:00', source: 'lead', ref: `meta:${karta.dataset.lead}`,
+    });
     pole.onblur = () => { if (pole.value !== karta.dataset.notatkaZapisana) zapisz(karta, { notatka: pole.value }); };
   });
   document.querySelectorAll('#leadFiltry [data-filtr]').forEach((b) => {
@@ -3132,5 +3376,17 @@ applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
     location.href = '/admin/login';
     return;
   }
+  // Aplikacja z ekranu początkowego startuje od planu dnia.
+  if (!location.hash && czyAplikacja()) location.hash = '#/plan';
   render();
+  // Service worker odbiera powiadomienia push; kliknięte otwiera właściwy widok.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/admin/sw.js', { scope: '/admin/' }).catch(() => {});
+    navigator.serviceWorker.addEventListener('message', (e) => {
+      if (e.data?.typ === 'otworz' && e.data.url) {
+        const u = new URL(e.data.url);
+        if (u.hash && u.hash !== location.hash) location.hash = u.hash; else render();
+      }
+    });
+  }
 })();

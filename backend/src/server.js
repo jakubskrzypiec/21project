@@ -127,6 +127,7 @@ app.use('/api/admin/quotes', require('./routes/quotes.routes').router);
 app.use('/api/admin/briefs', require('./routes/briefs.routes'));
 app.use('/api/admin/agents', require('./routes/agents.routes'));
 app.use('/api/admin/kampania', require('./routes/campaign.routes'));
+app.use('/api/admin/plan', require('./routes/plan.routes'));
 
 /*
  * Sam szkielet panelu (znaczniki, nawigacja, style) nie zawiera żadnych danych —
@@ -170,6 +171,19 @@ function schedule() {
   // Agenci AI (Handlowiec) mają własny harmonogram w osobnym procesie — patrz
   // src/agentRunner.js. Dzięki temu nawet zawieszony agent nie zatrzyma panelu.
   require('./services/agents/runner').start();
+
+  // Powiadomienia na telefon (plan dnia). Każde zadanie osobno — błąd jednego nie blokuje reszty.
+  const przyp = require('./services/przypomnienia');
+  const tz = { timezone: config.outreach.timezone };
+  const bezpiecznie = (nazwa, fn) => async () => {
+    try { await fn(); } catch (err) { console.error(`[${nazwa}]`, err.message); }
+  };
+  cron.schedule('* * * * *', bezpiecznie('przypomnienia', () => przyp.tikPrzypomnien()), tz);
+  cron.schedule('*/2 * * * *', bezpiecznie('nowe leady', () => przyp.tikLeadowZeStrony()), tz);
+  cron.schedule('*/5 * * * *', bezpiecznie('leady meta', () => przyp.tikLeadowMeta()), tz);
+  cron.schedule('0 8 * * *', bezpiecznie('plan na dziś', () => przyp.tikPoranny()), tz);
+  cron.schedule('0 9 * * *', bezpiecznie('terminy projektów', () => przyp.tikTerminow()), tz);
+  cron.schedule('15 3 * * *', bezpiecznie('sprzątanie push', () => require('./services/push').sprzataj()), tz);
 
   // Odpowiedzi od leadów — dwa razy dziennie.
   cron.schedule('0 8,16 * * *', async () => {

@@ -670,3 +670,43 @@ dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(6px)}
 .fbRow{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);font-size:14px;cursor:pointer;white-space:pre-wrap}
 .fbRow input{margin-top:4px;accent-color:var(--ink)}
 .fbRow.is-done span{opacity:.5;text-decoration:line-through}
+
+/* ------------------------------ plan dnia ------------------------------ */
+.planItem{display:flex;align-items:flex-start;gap:14px;padding:11px 0;border-top:1px solid var(--line)}
+.planDay h4+.planItem{border-top:0}
+.planItem time{min-width:46px;font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;padding-top:1px}
+.planItem.done .planTitle{text-decoration:line-through;color:var(--ink-3)}
+.planItem.zalegle time{color:var(--bad)}
+.planBody{flex:1;min-width:0}
+.planTitle{font-size:14px;line-height:1.45;word-break:break-word}
+.planTitle .tag{margin-left:4px;font-size:10px;padding:1px 7px;vertical-align:1px}
+.planCheck{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--ink)}
+.planDot{width:20px;height:20px;flex:none;display:flex;align-items:center;justify-content:center}
+.planDot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink-3)}
+.planDot.ok::after{background:var(--ok)}
+.planDot.warn::after{background:var(--warn)}
+.planPush{margin-bottom:12px}
+.planPush.ok{padding-top:14px;padding-bottom:14px;font-size:13px}
+.planSzybki{display:flex;gap:8px;align-items:center;margin-bottom:12px;padding:12px}
+.planSzybki .inp{margin-top:0}
+.planSzybki input[name=title]{flex:1;min-width:0}
+.planSzybki input[type=time]{width:110px;flex:none}
+.asystent{margin-bottom:12px}
+.asystentItem{display:flex;gap:12px;align-items:flex-start;padding:10px 0 10px 12px;border-top:1px solid var(--line);
+  border-left:3px solid var(--line)}
+.asystentItem.p1{border-left-color:var(--bad)}
+.asystentItem.p2{border-left-color:var(--warn)}
+@media (max-width:700px){
+  .asystentItem{flex-direction:column}
+  .planSzybki{flex-wrap:wrap}
+  .planSzybki input[name=title]{flex-basis:100%}
+  .planSzybki input[type=time]{flex:1}
+}
+@media (max-width:960px){
+  /* Menu w jednej przewijanej linii — w aplikacji na telefonie treść zaczyna się od razu. */
+  .side nav{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .side nav::-webkit-scrollbar{display:none}
+  .side nav a{flex:none}
+  .side{padding-top:max(16px,env(safe-area-inset-top))}
+}
+.planEdit{padding:6px 11px;flex:none}

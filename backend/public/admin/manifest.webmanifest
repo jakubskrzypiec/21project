@@ -1,0 +1,16 @@
+{
+  "name": "21project — plan dnia i leady",
+  "short_name": "21project",
+  "description": "Plan dnia, przypomnienia, leady i projekty 21project.",
+  "lang": "pl",
+  "start_url": "/admin/#/plan",
+  "scope": "/admin/",
+  "display": "standalone",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "icons": [
+    { "src": "/admin/assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/admin/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/admin/assets/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
