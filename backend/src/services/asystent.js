@@ -132,7 +132,8 @@ function zbierzSugestie(dane, teraz = new Date()) {
     if (l.status === 'replied') {
       dodaj({ klucz: `lead-odpisal:${l.id}`, priorytet: 1, link: `#/leady/${l.id}`, ref: `lead:${l.id}`,
         tytul: `Odpisz: ${kto}`, powod: 'Lead odpowiedział na Twoją wiadomość.' });
-    } else if (l.status === 'new' && ['form', 'booking'].includes(l.source) && (teraz - new Date(l.created_at)) / 3600000 >= 2) {
+    } else if (l.status === 'new' && ['form', 'booking'].includes(l.source)
+      && (teraz - new Date(l.created_at)) / 3600000 >= 2 && (teraz - new Date(l.created_at)) / 86400000 <= 21) {   // starsze niż 3 tyg. to już archiwum
       dodaj({ klucz: `lead-nowy:${l.id}`, priorytet: 1, link: `#/leady/${l.id}`, ref: `lead:${l.id}`,
         tytul: `Odezwij się do ${kto}`, powod: `Zgłoszenie ze strony z ${czas.dzienZ(l.created_at)} czeka na kontakt.` });
     }
