@@ -62,6 +62,7 @@ function dataZNotatki(tekst, od) {
 
 const ZAMKNIETE_META = ['klient', 'odpada'];
 const ileDni = (od, dzis) => czas.roznicaDni(czas.dzienZ(od), dzis);
+const kr = (d) => (d ? `${Number(d.slice(8))}.${d.slice(5, 7)}` : '');
 const dni = (n) => `${n} ${n === 1 ? 'dzień' : 'dni'}`;
 
 /**
@@ -135,7 +136,7 @@ function zbierzSugestie(dane, teraz = new Date()) {
     } else if (l.status === 'new' && ['form', 'booking'].includes(l.source)
       && (teraz - new Date(l.created_at)) / 3600000 >= 2 && (teraz - new Date(l.created_at)) / 86400000 <= 21) {   // starsze niż 3 tyg. to już archiwum
       dodaj({ klucz: `lead-nowy:${l.id}`, priorytet: 1, link: `#/leady/${l.id}`, ref: `lead:${l.id}`,
-        tytul: `Odezwij się do ${kto}`, powod: `Zgłoszenie ze strony z ${czas.dzienZ(l.created_at)} czeka na kontakt.` });
+        tytul: `Odezwij się do ${kto}`, powod: `Zgłoszenie ze strony z ${kr(czas.dzienZ(l.created_at))} czeka na kontakt.` });
     }
   }
 
@@ -177,7 +178,7 @@ function zbierzSugestie(dane, teraz = new Date()) {
 
   for (const z of dane.zalegle || []) {
     dodaj({ klucz: `zalegle:${z.id}:${dzis}`, priorytet: 3, link: '#/plan',
-      tytul: `Zaległe: ${z.title}`, powod: `Zaplanowane na ${z.day}, jeszcze nie odhaczone. Zrób albo przenieś.`, planId: z.id });
+      tytul: `Zaległe: ${z.title}`, powod: `Zaplanowane na ${kr(z.day)}, jeszcze nie odhaczone. Zrób albo przenieś.`, planId: z.id });
   }
 
   return out.sort((a, b) => a.priorytet - b.priorytet);

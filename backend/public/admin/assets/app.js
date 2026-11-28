@@ -244,23 +244,29 @@ const czyAplikacja = () => matchMedia('(display-mode: standalone)').matches || n
 const czyIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 let trybPlanu = 'dzis';
 
-const TYP_PLANU = { spotkanie: ['spotkanie', 'ok'], termin: ['termin', 'warn'], zadanie: ['', ''] };
+const TYP_PLANU = { spotkanie: 'Spotkanie', termin: 'Termin', zadanie: '' };
+const krotkaData = (dzien) => `${Number(dzien.slice(8))}.${dzien.slice(5, 7)}`;
 
+/** Jeden wiersz planu. Stuknięcie w treść otwiera edycję, kółko po lewej odhacza. */
 function pozycjaPlanu(p) {
-  const [etykieta, kolor] = TYP_PLANU[p.typ] || ['', ''];
-  const tytul = p.link ? `<a href="${esc(p.link)}">${esc(p.title)}</a>` : esc(p.title);
-  return `<div class="planItem${p.done ? ' done' : ''}${p.zalegle ? ' zalegle' : ''}" data-plan="${esc(p.planId || '')}">
+  const typ = TYP_PLANU[p.typ] || '';
+  const meta = [
+    typ && `<span class="pTyp ${p.typ}">${typ}</span>`,
+    p.zalegle && `<span class="pTyp zalegle">z ${krotkaData(p.day)}</span>`,
+    p.notes && `<span>${esc(String(p.notes).slice(0, 140))}</span>`,
+  ].filter(Boolean).join('');
+  const tresc = `<span class="pTytul">${esc(p.title)}</span>${meta ? `<span class="pMeta">${meta}</span>` : ''}`;
+  return `<div class="pWiersz ${p.typ}${p.done ? ' zrobione' : ''}${p.zalegle ? ' zalegle' : ''}">
     ${p.edytowalne
-      ? `<input type="checkbox" class="planCheck" data-odhacz="${p.planId}" ${p.done ? 'checked' : ''} aria-label="Zrobione">`
-      : `<span class="planDot ${kolor}"></span>`}
-    <time>${p.time ? esc(p.time) : '—'}</time>
-    <div class="planBody">
-      <div class="planTitle">${tytul}${etykieta ? ` <span class="tag ${kolor}">${etykieta}</span>` : ''}${p.zalegle ? ` <span class="tag bad">z ${esc(p.day.slice(5).split('-').reverse().join('.'))}</span>` : ''}</div>
-      ${p.notes ? `<div class="muted small">${esc(String(p.notes).slice(0, 200))}</div>` : ''}
-    </div>
-    ${p.edytowalne ? `<button class="btn ghost sm planEdit" type="button" data-edytuj="${p.planId}" aria-label="Edytuj" title="Edytuj">✎</button>` : ''}
+      ? `<label class="pOdhacz"><input type="checkbox" data-odhacz="${p.planId}" ${p.done ? 'checked' : ''} aria-label="Zrobione"><span></span></label>`
+      : `<span class="pZnak ${p.typ}" aria-hidden="true"></span>`}
+    <span class="pGodz">${p.time ? esc(p.time) : ''}</span>
+    ${p.edytowalne
+      ? `<button type="button" class="pTresc" data-edytuj="${p.planId}">${tresc}</button>`
+      : p.link ? `<a class="pTresc" href="${esc(p.link)}">${tresc}</a>` : `<span class="pTresc">${tresc}</span>`}
   </div>`;
 }
+
 
 function planModal(prefill = {}, id = null) {
   openModal(id ? 'Edytuj wpis' : 'Nowy wpis w planie', `
@@ -315,30 +321,24 @@ async function wlaczPowiadomienia() {
   await api('/plan/push/subskrypcja', { method: 'POST', body: { subscription: sub.toJSON() } });
 }
 
-function kartaPowiadomien(maSub, urzadzen) {
-  if (maSub) {
-    return `<div class="card planPush ok"><div class="row" style="justify-content:space-between;gap:10px">
-      <span>Powiadomienia na tym urządzeniu: <b>włączone</b>${urzadzen > 1 ? ` (urządzeń: ${urzadzen})` : ''}.</span>
-      <button class="btn ghost sm" type="button" id="pushTest">Wyślij próbne</button></div></div>`;
-  }
+/** Karta powiadomień: tylko gdy trzeba coś zrobić. Włączone = mały link na dole planu. */
+function kartaPowiadomien(maSub) {
+  if (maSub) return '';
   if (czyIOS() && !czyAplikacja()) {
-    return `<div class="card planPush"><h3>Zrób z panelu aplikację na iPhonie</h3>
-      <ol class="small" style="margin:6px 0 0 18px;line-height:1.7">
-        <li>W Safari stuknij <b>Udostępnij</b> (kwadrat ze strzałką).</li>
-        <li>Wybierz <b>Do ekranu początkowego</b> → <b>Dodaj</b>.</li>
-        <li>Otwórz panel z nowej ikony <b>21project</b> i wejdź w <b>Plan dnia</b>.</li>
-        <li>Stuknij <b>Włącz powiadomienia</b> i zezwól.</li>
-      </ol></div>`;
+    return `<div class="pKarta pInfo"><b>Zrób z panelu aplikację</b>
+      <ol><li>W Safari stuknij <b>Udostępnij</b> (kwadrat ze strzałką).</li>
+      <li><b>Do ekranu początkowego</b> → <b>Dodaj</b>.</li>
+      <li>Otwórz panel z ikony <b>21project</b> i włącz tu powiadomienia.</li></ol></div>`;
   }
-  return `<div class="card planPush"><div class="row" style="justify-content:space-between;gap:10px">
-    <span>Włącz powiadomienia — przypomnienia przed terminami, nowe leady i plan na rano.</span>
-    <button class="btn sm" type="button" id="pushWlacz">Włącz powiadomienia</button></div></div>`;
+  return `<div class="pKarta pInfo"><span>Włącz powiadomienia: przypomnienia, nowe leady i plan na rano.</span>
+    <button class="pBtn mocny" type="button" id="pushWlacz">Włącz</button></div>`;
 }
 
 views['/plan'] = async () => {
   view.innerHTML = '<div class="empty">Wczytywanie…</div>';
   const dzis = dzienLokalny();
-  const od = trybPlanu === 'jutro' ? dodajDzien(dzis, 1) : dzis;
+  const jutro = dodajDzien(dzis, 1);
+  const od = trybPlanu === 'jutro' ? jutro : dzis;
   const doDnia = trybPlanu === 'tydzien' ? dodajDzien(dzis, 6) : od;
   const [d, push, sub] = await Promise.all([
     api(`/plan?od=${od}&do=${doDnia}`),
@@ -347,42 +347,49 @@ views['/plan'] = async () => {
   ]);
 
   const dni = Object.entries(d.dni);
-  const sekcjaDnia = ([dzien, lista]) => `<div class="day planDay">
-    <h4>${dzien === dzis ? 'Dziś · ' : dzien === dodajDzien(dzis, 1) ? 'Jutro · ' : ''}${dayName(dzien)}</h4>
-    ${lista.length ? lista.map(pozycjaPlanu).join('') : '<div class="muted small">Nic nie zaplanowane.</div>'}
-  </div>`;
+  const nazwaDnia = (dzien) => (dzien === dzis ? 'Dziś' : dzien === jutro ? 'Jutro' : '') ;
+  const sekcjaDnia = ([dzien, lista]) => {
+    const otwarte = lista.filter((p) => !p.done).length;
+    return `<section class="pDzien">
+      <h2>${nazwaDnia(dzien) ? `${nazwaDnia(dzien)} <small>${esc(dayName(dzien))}</small>` : esc(dayName(dzien))}
+        ${lista.length ? `<span class="pLicznik">${otwarte}/${lista.length}</span>` : ''}</h2>
+      ${lista.length ? lista.map(pozycjaPlanu).join('') : '<p class="pPusto">Nic nie zaplanowane.</p>'}
+    </section>`;
+  };
 
-  view.innerHTML = `
-    <div class="row" style="justify-content:space-between;align-items:flex-start">
-      <div><h1 class="page">Plan dnia</h1>
-      <p class="sub">${esc(dayName(dzis))} · spotkania, zadania, terminy projektów i przypomnienia.</p></div>
-      <button class="btn" type="button" id="planNowy">Nowy wpis</button>
-    </div>
-    <div class="row planTabs" style="margin-bottom:16px">
+  view.innerHTML = `<div class="pPlan">
+    <header class="pNaglowek">
+      <h1>Plan dnia</h1>
+      <p>${esc(dayName(dzis))}</p>
+    </header>
+    <div class="pZakladki" role="tablist">
       ${[['dzis', 'Dziś'], ['jutro', 'Jutro'], ['tydzien', '7 dni']].map(([k, t]) =>
-        `<button class="btn sm ${trybPlanu === k ? '' : 'ghost'}" type="button" data-tryb="${k}">${t}</button>`).join('')}
+        `<button type="button" role="tab" class="${trybPlanu === k ? 'aktywna' : ''}" data-tryb="${k}">${t}</button>`).join('')}
     </div>
-    ${kartaPowiadomien(Boolean(sub), push.urzadzen)}
-    <form class="card planSzybki" id="planSzybki">
-      <input class="inp" name="title" placeholder="Szybko dopisz: np. 14:30 telefon do Sorex" autocomplete="off" required>
-      <input class="inp" type="time" name="time" aria-label="Godzina">
-      <button class="btn" type="submit">Dodaj</button>
+    ${kartaPowiadomien(Boolean(sub))}
+    <form class="pSzybki" id="planSzybki">
+      <input name="title" placeholder="Dopisz, np. 14:30 telefon do Sorex" autocomplete="off" enterkeyhint="done" required>
+      <button type="submit" aria-label="Dodaj">Dodaj</button>
     </form>
-    ${trybPlanu === 'dzis' ? '<div id="asystentBox"><div class="card"><h3>Co dziś zrobić</h3><div class="muted small">Asystent przegląda leady, wyceny i projekty…</div></div></div>' : ''}
+    ${trybPlanu === 'dzis' ? '<div id="asystentBox"><div class="pKarta"><h3>Co dziś zrobić</h3><p class="pPusto">Asystent przegląda leady, wyceny i projekty…</p></div></div>' : ''}
     ${d.googleError && d.googleError !== 'not_connected' ? `<div class="notice warn">Google Calendar: ${esc(d.googleError)}</div>` : ''}
-    ${d.zalegle?.length ? `<div class="day planDay"><h4>Zaległe — zrób albo przenieś</h4>${d.zalegle.map(pozycjaPlanu).join('')}</div>` : ''}
-    ${dni.map(sekcjaDnia).join('')}`;
+    ${d.zalegle?.length ? `<section class="pDzien pZalegle"><h2>Zaległe <small>zrób albo przenieś na inny dzień</small></h2>${d.zalegle.map(pozycjaPlanu).join('')}</section>` : ''}
+    ${dni.map(sekcjaDnia).join('')}
+    ${sub ? `<p class="pStopka">Powiadomienia włączone na tym telefonie · <button type="button" class="pLink" id="pushTest">wyślij próbne</button></p>` : ''}
+    <button type="button" class="pPlus" id="planNowy" aria-label="Nowy wpis">+</button>
+  </div>`;
 
   $('#planNowy').onclick = () => planModal({ day: od });
   view.querySelectorAll('[data-tryb]').forEach((b) => { b.onclick = () => { trybPlanu = b.dataset.tryb; render(); }; });
   $('#planSzybki').onsubmit = async (e) => {
     e.preventDefault();
-    const f = new FormData(e.target);
-    let title = String(f.get('title') || '').trim();
-    let time = f.get('time') || null;
-    // „14:30 telefon do Sorex” — godzina na początku tekstu też się liczy.
-    const m = title.match(/^(\d{1,2})[:.](\d{2})\s+(.+)$/);
-    if (m && !time) { time = `${m[1].padStart(2, '0')}:${m[2]}`; title = m[3]; }
+    let title = String(new FormData(e.target).get('title') || '').trim();
+    let time = null;
+    // „14:30 telefon do Sorex” albo „telefon do Sorex 14:30” — godzina z tekstu.
+    const naPoczatku = title.match(/^(\d{1,2})[:.](\d{2})\s+(.+)$/);
+    const naKoncu = title.match(/^(.+?)\s+(?:o\s+)?(\d{1,2})[:.](\d{2})$/);
+    if (naPoczatku) { time = `${naPoczatku[1].padStart(2, '0')}:${naPoczatku[2]}`; title = naPoczatku[3]; }
+    else if (naKoncu) { time = `${naKoncu[2].padStart(2, '0')}:${naKoncu[3]}`; title = naKoncu[1]; }
     try {
       await api('/plan/pozycje', { method: 'POST', body: { title, time, day: od } });
       toast(time ? `Dodano — przypomnę przed ${time}.` : 'Dodano do planu.');
@@ -391,7 +398,7 @@ views['/plan'] = async () => {
   };
   view.querySelectorAll('[data-odhacz]').forEach((c) => {
     c.onchange = async () => {
-      c.closest('.planItem').classList.toggle('done', c.checked);
+      c.closest('.pWiersz').classList.toggle('zrobione', c.checked);
       try { await api(`/plan/pozycje/${c.dataset.odhacz}`, { method: 'PATCH', body: { done: c.checked } }); }
       catch (err) { toast(err.message, true); c.checked = !c.checked; }
     };
@@ -424,25 +431,25 @@ async function zaladujAsystenta(odswiez) {
   try {
     const a = await api(`/plan/asystent${odswiez ? '?odswiez=1' : ''}`);
     if (!$('#asystentBox')) return;
-    box.innerHTML = `<div class="card asystent">
-      <div class="row" style="justify-content:space-between;gap:10px;margin-bottom:6px">
-        <h3 style="margin:0">Co dziś zrobić</h3>
-        <button class="btn ghost sm" type="button" id="asystentOdswiez">Odśwież</button>
+    box.innerHTML = `<div class="pKarta pAsystent">
+      <div class="pKartaGora">
+        <h3>Co dziś zrobić <span class="pLicznik">${a.lista.length}</span></h3>
+        <button class="pLink" type="button" id="asystentOdswiez">Odśwież</button>
       </div>
-      ${a.lista.length ? a.lista.map((s) => `<div class="asystentItem p${s.priorytet}">
-          <div class="planBody">
-            <div class="planTitle">${s.link ? `<a href="${esc(s.link)}">${esc(s.tytul)}</a>` : esc(s.tytul)}</div>
-            <div class="muted small">${esc(s.powod)}</div>
+      ${a.lista.length ? a.lista.map((s) => `<div class="pSug p${s.priorytet}">
+          <div class="pSugTresc">
+            ${s.link ? `<a href="${esc(s.link)}">${esc(s.tytul)}</a>` : `<b>${esc(s.tytul)}</b>`}
+            <p>${esc(s.powod)}</p>
           </div>
-          <div class="row" style="gap:6px;flex:none">
-            <button class="btn sm" type="button" data-sug-dodaj="${esc(s.klucz)}">Do planu</button>
-            <button class="btn ghost sm" type="button" data-sug-odrzuc="${esc(s.klucz)}" aria-label="Odrzuć">✕</button>
+          <div class="pSugAkcje">
+            <button class="pBtn" type="button" data-sug-dodaj="${esc(s.klucz)}">+ Do planu</button>
+            <button class="pBtn cichy" type="button" data-sug-odrzuc="${esc(s.klucz)}">Pomiń</button>
           </div>
         </div>`).join('')
-        : '<div class="muted small">Na dziś nic pilnego — leady obsłużone, terminy pod kontrolą.</div>'}
-      <div class="muted small" style="margin-top:8px">${a.ai ? 'Ułożone przez AI z danych panelu' : 'Wyliczone z danych panelu'} · ${relTime(a.ts)}</div>
+        : '<p class="pPusto">Na dziś nic pilnego — leady obsłużone, terminy pod kontrolą.</p>'}
+      <p class="pStopka">${a.ai ? 'Ułożone przez AI' : 'Wyliczone z leadów, wycen i projektów'} · ${relTime(a.ts)}</p>
     </div>`;
-    $('#asystentOdswiez').onclick = () => { box.querySelector('.asystent').style.opacity = '.5'; zaladujAsystenta(true); };
+    $('#asystentOdswiez').onclick = () => { box.querySelector('.pAsystent').style.opacity = '.5'; zaladujAsystenta(true); };
     box.querySelectorAll('[data-sug-dodaj]').forEach((b) => {
       b.onclick = async () => {
         const s = a.lista.find((x) => x.klucz === b.dataset.sugDodaj);
@@ -455,7 +462,7 @@ async function zaladujAsystenta(odswiez) {
     });
     box.querySelectorAll('[data-sug-odrzuc]').forEach((b) => {
       b.onclick = async () => {
-        b.closest('.asystentItem').remove();
+        b.closest('.pSug').remove();
         try { await api('/plan/asystent/odrzuc', { method: 'POST', body: { klucz: b.dataset.sugOdrzuc } }); } catch { /* nic */ }
       };
     });
@@ -463,6 +470,7 @@ async function zaladujAsystenta(odswiez) {
     box.innerHTML = `<div class="notice warn">Asystent: ${esc(err.message)}</div>`;
   }
 }
+
 
 /* --- Pulpit --- */
 /**

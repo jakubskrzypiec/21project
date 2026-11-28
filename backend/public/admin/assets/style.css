@@ -671,37 +671,74 @@ dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(6px)}
 .fbRow input{margin-top:4px;accent-color:var(--ink)}
 .fbRow.is-done span{opacity:.5;text-decoration:line-through}
 
-/* ------------------------------ plan dnia ------------------------------ */
-.planItem{display:flex;align-items:flex-start;gap:14px;padding:11px 0;border-top:1px solid var(--line)}
-.planDay h4+.planItem{border-top:0}
-.planItem time{min-width:46px;font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;padding-top:1px}
-.planItem.done .planTitle{text-decoration:line-through;color:var(--ink-3)}
-.planItem.zalegle time{color:var(--bad)}
-.planBody{flex:1;min-width:0}
-.planTitle{font-size:14px;line-height:1.45;word-break:break-word}
-.planTitle .tag{margin-left:4px;font-size:10px;padding:1px 7px;vertical-align:1px}
-.planCheck{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--ink)}
-.planDot{width:20px;height:20px;flex:none;display:flex;align-items:center;justify-content:center}
-.planDot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink-3)}
-.planDot.ok::after{background:var(--ok)}
-.planDot.warn::after{background:var(--warn)}
-.planPush{margin-bottom:12px}
-.planPush.ok{padding-top:14px;padding-bottom:14px;font-size:13px}
-.planSzybki{display:flex;gap:8px;align-items:center;margin-bottom:12px;padding:12px}
-.planSzybki .inp{margin-top:0}
-.planSzybki input[name=title]{flex:1;min-width:0}
-.planSzybki input[type=time]{width:110px;flex:none}
-.asystent{margin-bottom:12px}
-.asystentItem{display:flex;gap:12px;align-items:flex-start;padding:10px 0 10px 12px;border-top:1px solid var(--line);
-  border-left:3px solid var(--line)}
-.asystentItem.p1{border-left-color:var(--bad)}
-.asystentItem.p2{border-left-color:var(--warn)}
-@media (max-width:700px){
-  .asystentItem{flex-direction:column}
-  .planSzybki{flex-wrap:wrap}
-  .planSzybki input[name=title]{flex-basis:100%}
-  .planSzybki input[type=time]{flex:1}
-}
+/* ------------------------------ plan dnia ------------------------------
+   Projektowany najpierw pod telefon: duży tekst, jedna kolumna, guziki
+   o wysokości kciuka, żadnych elementów obok siebie, które mogłyby się zderzyć. */
+.pPlan{max-width:720px;font-size:16px;padding-bottom:90px}
+.pNaglowek h1{margin:0;font-size:34px;font-weight:500;letter-spacing:-.03em;line-height:1.05}
+.pNaglowek p{margin:6px 0 18px;font-size:15px;color:var(--ink-3)}
+.pZakladki{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin-bottom:14px;
+  border:1px solid var(--line);border-radius:14px}
+.pZakladki button{all:unset;box-sizing:border-box;text-align:center;padding:10px 0;border-radius:10px;
+  font-size:15px;font-weight:500;color:var(--ink-3);cursor:pointer}
+.pZakladki button.aktywna{background:var(--ink);color:var(--bg)}
+.pKarta{border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;background:var(--glass,transparent)}
+.pKarta h3{margin:0;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.pInfo{display:flex;flex-direction:column;gap:12px;font-size:15px;line-height:1.45}
+.pInfo ol{margin:0;padding-left:20px;line-height:1.7}
+.pKartaGora{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.pLicznik{display:inline-block;min-width:22px;padding:1px 7px;margin-left:6px;border-radius:999px;
+  background:var(--line);color:var(--ink);font-size:12px;font-weight:600;letter-spacing:0;text-align:center;vertical-align:2px}
+.pBtn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
+  min-height:40px;padding:0 16px;border-radius:12px;border:1px solid var(--line);
+  font-size:14px;font-weight:500;color:var(--ink);cursor:pointer;white-space:nowrap}
+.pBtn.mocny{background:var(--ink);color:var(--bg);border-color:var(--ink);align-self:flex-start}
+.pBtn.cichy{color:var(--ink-3);border-color:transparent}
+.pLink{all:unset;cursor:pointer;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-size:14px}
+.pSzybki{display:flex;gap:8px;margin-bottom:14px}
+.pSzybki input{flex:1;min-width:0;box-sizing:border-box;height:48px;padding:0 14px;border-radius:12px;
+  border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:16px}
+.pSzybki button{all:unset;box-sizing:border-box;height:48px;padding:0 18px;border-radius:12px;
+  background:var(--ink);color:var(--bg);font-size:15px;font-weight:600;cursor:pointer}
+.pSug{padding:14px 0 14px 14px;border-top:1px solid var(--line);border-left:3px solid var(--line);margin-left:-2px}
+.pSug.p1{border-left-color:var(--bad)}
+.pSug.p2{border-left-color:var(--warn)}
+.pSugTresc a,.pSugTresc b{display:block;font-size:16px;font-weight:600;line-height:1.35;color:var(--ink)}
+.pSugTresc p{margin:4px 0 0;font-size:14px;line-height:1.45;color:var(--ink-3)}
+.pSugAkcje{display:flex;gap:8px;margin-top:10px}
+.pDzien{margin:22px 0 0}
+.pDzien h2{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 6px;font-size:22px;font-weight:600;letter-spacing:-.02em}
+.pDzien h2 small{font-size:14px;font-weight:400;color:var(--ink-3);letter-spacing:0}
+.pDzien h2 .pLicznik{margin-left:auto}
+.pZalegle h2{color:var(--bad)}
+.pWiersz{display:grid;grid-template-columns:32px 52px 1fr;align-items:start;gap:0 10px;padding:13px 0;border-bottom:1px solid var(--line)}
+.pGodz{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;padding-top:2px}
+.pTresc{all:unset;display:block;min-width:0;cursor:pointer;color:var(--ink)}
+a.pTresc:hover{text-decoration:none}
+.pTytul{display:block;font-size:16px;line-height:1.35;word-break:break-word}
+.pMeta{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:4px;font-size:13px;line-height:1.4;color:var(--ink-3)}
+.pTyp{padding:1px 8px;border-radius:999px;font-size:12px;font-weight:500;background:var(--line);color:var(--ink)}
+.pTyp.spotkanie{background:var(--ok-bg);color:var(--ok)}
+.pTyp.termin{background:var(--warn-bg);color:var(--warn)}
+.pTyp.zalegle{background:var(--bad-bg);color:var(--bad)}
+.pWiersz.zrobione .pTytul{text-decoration:line-through;color:var(--ink-3)}
+.pWiersz.zrobione .pGodz{color:var(--ink-3)}
+.pOdhacz{position:relative;width:26px;height:26px;cursor:pointer}
+.pOdhacz input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.pOdhacz span{position:absolute;inset:0;border:2px solid var(--ink-3);border-radius:50%}
+.pOdhacz input:checked+span{background:var(--ok);border-color:var(--ok)}
+.pOdhacz input:checked+span::after{content:"";position:absolute;left:8px;top:3px;width:6px;height:12px;
+  border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.pZnak{width:26px;height:26px;display:flex;align-items:center;justify-content:center}
+.pZnak::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--ink-3)}
+.pZnak.spotkanie::after{background:var(--ok)}
+.pZnak.termin::after{background:var(--warn)}
+.pPusto{margin:6px 0;font-size:15px;color:var(--ink-3)}
+.pStopka{margin:14px 0 0;font-size:13px;color:var(--ink-3)}
+.pPlus{all:unset;box-sizing:border-box;position:fixed;right:20px;bottom:calc(22px + env(safe-area-inset-bottom));
+  width:58px;height:58px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:32px;line-height:56px;
+  text-align:center;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:40}
+@media (min-width:961px){ .pPlus{right:40px;bottom:40px} }
 @media (max-width:960px){
   /* Menu w jednej przewijanej linii — w aplikacji na telefonie treść zaczyna się od razu. */
   .side nav{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
@@ -709,4 +746,5 @@ dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(6px)}
   .side nav a{flex:none}
   .side{padding-top:max(16px,env(safe-area-inset-top))}
 }
-.planEdit{padding:6px 11px;flex:none}
+/* iPhone powiększa stronę przy polach z tekstem mniejszym niż 16px — tu tego nie chcemy. */
+@media (max-width:960px){ label.f input,label.f select,label.f textarea,.inp{font-size:16px} }
