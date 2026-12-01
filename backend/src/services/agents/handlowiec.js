@@ -79,6 +79,14 @@ const settings = () => {
     // Wersja 3: krótsze maile (test pokazał ok. 200 słów, cold mail najlepiej działa przy 100–130).
     return core.saveSettings(AGENT, DEFAULTS, { settingsVersion: 3, maxWords: Math.min(Number(s.maxWords) || 130, 130) });
   }
+  if (s.settingsVersion < 4) {
+    // Wersja 4 (test od grudnia 2026): 15 maili o reklamach Google/Meta + 15 o nowej stronie z pokazem na Meet.
+    // Stare wnioski z nauki dotyczyły innych ofert, więc je wyłączamy — historia zostaje w bazie.
+    db.prepare('UPDATE agent_playbooks SET active=0 WHERE agent=?').run(AGENT);
+    return core.saveSettings(AGENT, DEFAULTS, {
+      settingsVersion: 4, dailyLimit: 30, offers: writer.DEFAULT_OFFERS, hooks: writer.DEFAULT_HOOKS, portfolio: writer.DEFAULT_PORTFOLIO,
+    });
+  }
   return s;
 };
 const st = () => core.state(AGENT);
@@ -178,7 +186,8 @@ function offerCountsToday(at = now()) {
  * pula jeszcze się nie skończyła. Gdy pasujące pule są pełne — zwraca null i firma czeka do jutra.
  */
 function chooseOffer(audit, s, today = offerCountsToday()) {
-  const fits = audit.quality === 'dobra' ? ['panel', 'pakiet'] : ['strona', 'pakiet'];
+  // Reklamy tylko dla firm z porządną stroną — ruch z reklam na słabą stronę to strata budżetu klienta.
+  const fits = audit.quality === 'dobra' ? ['reklamy', 'panel', 'pakiet'] : ['strona', 'pakiet'];
   const pool = fits
     .filter((k) => s.offers[k]?.on)
     .map((k) => ({ k, left: (Number(s.offers[k].daily) || 0) - (today[k] || 0), r: Math.random() }))
@@ -193,11 +202,12 @@ function offersLeftToday(s, today = offerCountsToday()) {
 }
 
 /** Haczyki: po równo z ostatnich 14 dni, żeby porównanie było uczciwe. */
-function chooseHook(s) {
+function chooseHook(s, offerKey) {
   const since = new Date(Date.now() - 14 * 86400000).toISOString();
   const used = Object.fromEntries(db.prepare(`SELECT hook, COUNT(*) n FROM outreach WHERE agent=? AND kind='first' AND created_at>=? GROUP BY hook`)
     .all(AGENT, since).map((r) => [r.hook, r.n]));
-  const on = Object.keys(s.hooks || {}).filter((k) => s.hooks[k]?.on);
+  const on = Object.keys(s.hooks || {}).filter((k) => s.hooks[k]?.on
+    && (!offerKey || !Array.isArray(s.hooks[k].offers) || s.hooks[k].offers.includes(offerKey)));
   if (!on.length) return null;
   return on.map((k) => ({ k, n: used[k] || 0, r: Math.random() })).sort((a, b) => a.n - b.n || a.r - b.r)[0].k;
 }
@@ -298,7 +308,7 @@ async function writeFirst(lead, s, audit, email) {
     return { ok: false, parked: true, reason };
   }
   db.prepare("UPDATE leads SET agent_stage='writing', updated_at=? WHERE id=?").run(core.nowIso(), lead.id);
-  const hookKey = chooseHook(s);
+  const hookKey = chooseHook(s, offerKey);
 
   let draft;
   try {
@@ -736,7 +746,7 @@ async function preview(url, offerKey) {
   if (!audit.ok) throw new Error(`Audyt nieudany: ${audit.reason}`);
   const key = offerKey && s.offers[offerKey] ? offerKey
     : (chooseOffer(audit, s, {}) || (audit.quality === 'dobra' ? 'panel' : 'strona'));
-  const hookKey = chooseHook(s);
+  const hookKey = chooseHook(s, key);
   const lead = { company: null, domain: audit.host, website: url, industry: null, city: null };
   const draft = await compose(s, writer.firstPrompt(lead, audit, s.offers[key], s.hooks?.[hookKey]));
   const body = `${writer.withMeeting(writer.withPortfolio(draft.body, writer.portfolioBlock(s.portfolio, key)), s.offers[key], s.bookingUrl)}${footer(s, { id: 0, unsub_token: 'podglad' })}`;
@@ -839,11 +849,11 @@ async function sendTestsInner({ url, company, city, industry, note } = {}) {
     if (!company) throw new Error('Podaj stronę albo nazwę firmy bez strony.');
     audit = noSiteAudit(lead);
   }
-  const hooks = Object.keys(s.hooks || {}).filter((k) => s.hooks[k]?.on);
   const out = [];
-  const keys = Object.keys(s.offers);
-  for (const [i, key] of keys.entries()) {
-    const hookKey = hooks[i % Math.max(1, hooks.length)] || null;
+  // Testowe maile tylko dla włączonych ofert, każda ze swoim haczykiem.
+  const keys = Object.keys(s.offers).filter((k) => s.offers[k]?.on);
+  for (const key of keys) {
+    const hookKey = chooseHook(s, key);
     const draft = await compose(s, writer.firstPrompt(lead, audit, s.offers[key], s.hooks?.[hookKey]));
     const body = `${writer.withMeeting(writer.withPortfolio(draft.body, writer.portfolioBlock(s.portfolio, key)), s.offers[key], s.bookingUrl)}${footer(s, { id: 0, unsub_token: 'test' })}`;
     const subject = `[TEST: ${s.offers[key].name}] ${draft.subject}`;

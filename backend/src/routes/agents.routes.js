@@ -65,7 +65,7 @@ router.patch('/handlowiec/settings', wrap((req) => {
   if (b.offers && typeof b.offers === 'object') {
     patch.offers = {};
     for (const [k, v] of Object.entries(b.offers)) {
-      if (!['strona', 'panel', 'pakiet'].includes(k)) continue;
+      if (!['strona', 'reklamy', 'panel', 'pakiet'].includes(k)) continue;
       patch.offers[k] = {};
       if (typeof v.on === 'boolean') patch.offers[k].on = v.on;
       if (typeof v.meeting === 'boolean') patch.offers[k].meeting = v.meeting;
@@ -76,13 +76,13 @@ router.patch('/handlowiec/settings', wrap((req) => {
   if (Array.isArray(b.portfolio)) {
     patch.portfolio = b.portfolio.slice(0, 10).map((p) => ({
       url: String(p.url || '').trim().replace(/^https?:\/\//i, '').replace(/^www\./i, ''),
-      offers: (Array.isArray(p.offers) ? p.offers : ['strona', 'panel', 'pakiet']).filter((o) => ['strona', 'panel', 'pakiet'].includes(o)),
+      offers: (Array.isArray(p.offers) ? p.offers : ['strona', 'reklamy', 'panel', 'pakiet']).filter((o) => ['strona', 'reklamy', 'panel', 'pakiet'].includes(o)),
     })).filter((p) => /^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(p.url));
   }
   if (b.hooks && typeof b.hooks === 'object') {
     patch.hooks = {};
     for (const [k, v] of Object.entries(b.hooks)) {
-      if (!['projekt', 'audyt'].includes(k)) continue;
+      if (!['meet', 'reklama', 'projekt', 'audyt'].includes(k)) continue;
       patch.hooks[k] = {};
       if (typeof v.on === 'boolean') patch.hooks[k].on = v.on;
       if (typeof v.text === 'string' && v.text.trim()) patch.hooks[k].text = v.text.trim();

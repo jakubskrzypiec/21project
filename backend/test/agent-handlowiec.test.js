@@ -68,13 +68,24 @@ test('kontrola stylu wyłapuje typowe AI-owe zwroty, formę „Ty” i linki', (
   assert.equal(writer.tidy('A — b!'), 'A, b.');
 });
 
-test('podział na oferty: dzienne pule i tylko oferty pasujące do strony', () => {
+test('podział na oferty: 15 reklam (porządna strona) + 15 stron (słaba strona), reszta wyłączona', () => {
   const s = h.settings();
-  assert.equal(h.chooseOffer({ quality: 'dobra' }, s, { panel: 10, pakiet: 2 }), 'pakiet');
-  assert.equal(h.chooseOffer({ quality: 'slaba' }, s, { strona: 1, pakiet: 9 }), 'strona');
-  assert.equal(h.chooseOffer({ quality: 'slaba' }, s, { strona: 10, pakiet: 10 }), null); // komplet na dziś
-  const off = { ...s, offers: { ...s.offers, panel: { ...s.offers.panel, on: false } } };
-  assert.equal(h.chooseOffer({ quality: 'dobra' }, off, {}), 'pakiet');
+  assert.equal(s.dailyLimit, 30);
+  assert.equal(h.chooseOffer({ quality: 'dobra' }, s, {}), 'reklamy');
+  assert.equal(h.chooseOffer({ quality: 'slaba' }, s, {}), 'strona');
+  assert.equal(h.chooseOffer({ quality: 'brak' }, s, { strona: 3 }), 'strona');
+  assert.equal(h.chooseOffer({ quality: 'dobra' }, s, { reklamy: 15 }), null); // komplet na dziś
+  assert.equal(h.chooseOffer({ quality: 'slaba' }, s, { strona: 15 }), null);
+  // Panel i pakiet wracają, gdy je włączysz w panelu.
+  const on = { ...s, offers: { ...s.offers, pakiet: { ...s.offers.pakiet, on: true, daily: 5 } } };
+  assert.equal(h.chooseOffer({ quality: 'slaba' }, on, { strona: 15 }), 'pakiet');
+});
+
+test('haczyki pasują do oferty: strona → pokaz na Meet, reklamy → schemat reklamy', () => {
+  const s = h.settings();
+  assert.equal(h.chooseHook(s, 'strona'), 'meet');
+  assert.equal(h.chooseHook(s, 'reklamy'), 'reklama');
+  assert.match(s.offers.strona.desc, /Nie pisz, że strona jest już gotowa/);
 });
 
 test('realizacje wstawia system, a linki w HTML prowadzą wprost na stronę', () => {
@@ -155,8 +166,8 @@ test('pełny cykl: szukanie, duplikat z Gmaila, mail, wysyłka, odpowiedź ze sz
     assert.ok(!/[—!]/.test(sent[0].body));
     const msg = db.prepare("SELECT * FROM outreach WHERE agent='handlowiec' AND kind='first'").get();
     assert.equal(msg.status, 'sent');
-    assert.ok(['strona', 'pakiet'].includes(msg.offer));
-    assert.ok(['projekt', 'audyt'].includes(msg.hook));
+    assert.ok(['strona', 'reklamy'].includes(msg.offer));
+    assert.equal(msg.hook, msg.offer === 'strona' ? 'meet' : 'reklama');
     assert.ok(msg.body.includes('Kilka moich realizacji:\nmonikaserbista.pl'));
     assert.ok(sent[0].html.includes('href="https://21project.pl/realizacje/"'));
 
@@ -297,13 +308,14 @@ test('kalendarz spotkań: godziny w strefie Warszawy, wyprzedzenie, zajęte term
   assert.equal(booking.isFree(slots[0], busy, 0), true);
 });
 
-test('mail z ofertą panelu kończy się propozycją spotkania z linkiem, oferta strony nie', () => {
+test('mail z ofertą ze spotkaniem kończy się linkiem do Meet, oferta bez spotkania nie', () => {
   const s = h.settings();
   const body = 'Dzień dobry,\n\nTreść.\n\nJeśli byliby Państwo zainteresowani, wystarczy krótka odpowiedź na tego maila.';
   const withM = writer.withMeeting(body, s.offers.panel, s.bookingUrl);
   assert.ok(withM.endsWith('krótkiej rozmowy na Google Meet: 21project.pl/spotkanie/'));
   assert.equal((withM.match(/zainteresowani/g) || []).length, 1); // jedno zakończenie, nie dwa
-  assert.equal(writer.withMeeting(body, s.offers.strona, s.bookingUrl), body);
+  assert.equal(writer.withMeeting(body, { ...s.offers.strona, meeting: false }, s.bookingUrl), body);
+  assert.ok(writer.withMeeting(body, s.offers.strona, s.bookingUrl).includes('Google Meet'));
   assert.ok(gmail.textToHtml(writer.meetingLine()).includes('href="https://21project.pl/spotkanie/"'));
 });
 
