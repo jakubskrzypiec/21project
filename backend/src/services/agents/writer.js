@@ -8,19 +8,32 @@
 const DEFAULT_OFFERS = {
   strona: {
     on: true,
-    daily: 10,
-    meeting: false,
-    name: 'Strona z SEO i widocznością w AI',
+    daily: 15,
+    meeting: true,
+    name: 'Nowa strona — pokaz pomysłu na Google Meet',
     for: 'firmy ze słabą, starą stroną albo bez własnej strony',
-    desc: `Nowa strona nastawiona na zapytania od klientów, nie na samo „ładnie wyglądać”.
-SEO lokalne (żeby wyskakiwać na „{branża} {miasto}”) i optymalizacja pod wyszukiwarki AI:
-ChatGPT, Perplexity, Google AI Overviews coraz częściej same polecają firmy, a polecają te,
-o których mają uporządkowane informacje. Szybka na telefonie, z realizacjami i prostym kontaktem.
-Dwa miesiące opieki po starcie: po miesiącu spotkanie, uwagi klienta, poprawki i dopracowanie SEO.`,
+    desc: `Cel maila: umówić krótkie (15 min) spotkanie na Google Meet, na którym pokazuję pomysł na nową stronę tej firmy.
+Pomysł opiera się na tym, co naprawdę widać na ich obecnej stronie (dane firmy niżej): układ, teksty, realizacje, prosty kontakt.
+Nowa strona jest nastawiona na zapytania od klientów: szybka na telefonie, z SEO lokalnym („{branża} {miasto}”)
+i czytelna dla wyszukiwarek AI (ChatGPT, Google AI). Dwa miesiące opieki po starcie.
+Nie pisz, że strona jest już gotowa albo zaprojektowana. Piszesz, że masz konkretny pomysł i chętnie go pokażesz.
+Zakończ prostym pytaniem, czy znajdą 15 minut w tym tygodniu na Google Meet.`,
+  },
+  reklamy: {
+    on: true,
+    daily: 15,
+    meeting: true,
+    name: 'Kampanie Google Ads i Meta Ads',
+    for: 'firmy z porządną stroną, które chcą więcej zapytań',
+    desc: `Pomagam ustawić i prowadzić reklamy w Google (wyszukiwarka, „{usługa} {miasto}”) i na Facebooku/Instagramie (Meta Ads).
+Zakres: ustawienie kampanii, nadzór i poprawki na bieżąco, przygotowanie schematu materiałów: haczyk sprzedażowy,
+tekst reklamy i pomysł na grafikę lub krótkie wideo. Cel: więcej zapytań od właściwych klientów, a nie samo „wyświetlenia”.
+Klient widzi jasne liczby: ile zapytań i ile kosztuje jedno zapytanie.
+Nie obiecuj konkretnej liczby klientów ani zwrotu z reklam.`,
   },
   panel: {
-    on: true,
-    daily: 10,
+    on: false,
+    daily: 0,
     meeting: true,
     name: 'Panel administracyjny',
     for: 'firmy z porządną stroną, które mają dużo zapytań, klientów i projektów',
@@ -31,8 +44,8 @@ Po wdrożeniu przez dwa miesiące poprawiam panel według tego, jak się z niego
 Więcej o panelach: 21project.pl/saas/`,
   },
   pakiet: {
-    on: true,
-    daily: 10,
+    on: false,
+    daily: 0,
     meeting: true,
     name: 'System pozyskiwania klientów',
     for: 'każda firma, która chce więcej klientów, a nie tylko nową stronę',
@@ -54,16 +67,19 @@ pytam, co działa, zbieram uwagi i poprawki, a SEO dopracowujemy na podstawie pi
 
 /** Realizacje wstawia system, nie model — dzięki temu adresy są zawsze dokładnie takie. */
 const DEFAULT_PORTFOLIO = [
-  { url: 'monikaserbista.pl', offers: ['strona', 'panel', 'pakiet'] },
-  { url: 'noreststudio.com', offers: ['strona', 'panel', 'pakiet'] },
+  { url: 'monikaserbista.pl', offers: ['strona', 'panel', 'pakiet', 'reklamy'] },
+  { url: 'noreststudio.com', offers: ['strona', 'panel', 'pakiet', 'reklamy'] },
   { url: 'effkoweogrody.pl', offers: ['strona', 'pakiet'] },
 ];
 const PORTFOLIO_ALL = '21project.pl/realizacje/';
 
 /** Dwa haczyki na koniec maila. Agent rotuje je po równo, statystyki pokazują, który działa. */
 const DEFAULT_HOOKS = {
-  projekt: { on: true, name: 'Darmowy projekt 1. ekranu', text: 'Mogę bezpłatnie i bez zobowiązań przygotować wstępny projekt pierwszego ekranu nowej strony dla Państwa firmy, żeby zobaczyli Państwo kierunek, zanim cokolwiek Państwo zdecydują.' },
-  audyt: { on: true, name: 'Darmowy audyt widoczności', text: 'Mogę bezpłatnie sprawdzić, czy Państwa firma pojawia się w Google i w ChatGPT, gdy klient szuka takich usług w Państwa mieście, i przesłać krótką listę, co poprawić.' },
+  // `offers` — do których ofert pasuje haczyk; bez listy pasuje do każdej.
+  meet: { on: true, offers: ['strona'], name: 'Pokaz pomysłu na stronę (Meet)', text: 'Mam konkretny pomysł na nową stronę dla Państwa firmy i chętnie pokażę go na krótkim, 15-minutowym spotkaniu na Google Meet. Czy znajdą Państwo chwilę w tym tygodniu?' },
+  reklama: { on: true, offers: ['reklamy'], name: 'Darmowy schemat reklamy', text: 'Mogę bezpłatnie przygotować schemat pierwszej reklamy dla Państwa firmy (haczyk, tekst i do kogo ją kierować) i omówić go na krótkim spotkaniu na Google Meet.' },
+  projekt: { on: false, offers: ['strona', 'pakiet'], name: 'Darmowy projekt 1. ekranu', text: 'Mogę bezpłatnie i bez zobowiązań przygotować wstępny projekt pierwszego ekranu nowej strony dla Państwa firmy, żeby zobaczyli Państwo kierunek, zanim cokolwiek Państwo zdecydują.' },
+  audyt: { on: false, name: 'Darmowy audyt widoczności', text: 'Mogę bezpłatnie sprawdzić, czy Państwa firma pojawia się w Google i w ChatGPT, gdy klient szuka takich usług w Państwa mieście, i przesłać krótką listę, co poprawić.' },
 };
 
 const DEFAULT_STRATEGY = `Jesteś najlepszym handlowcem małego studia. Nie sprzedajesz strony, sprzedajesz rozwiązanie problemu:

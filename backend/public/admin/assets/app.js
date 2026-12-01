@@ -1853,7 +1853,7 @@ views['/wysylka'] = async () => {
    Jeden ekran do kontroli agenta: przycisk start/stop, wyniki, odpowiedzi
    z gotowymi szkicami, kolejka maili, strategia (z historią wersji) i ustawienia. */
 
-const OFERTA = { strona: 'Strona + SEO/AI', panel: 'Panel', pakiet: 'Pakiet: klienci' };
+const OFERTA = { strona: 'Strona (pokaz na Meet)', reklamy: 'Reklamy Google/Meta', panel: 'Panel', pakiet: 'Pakiet: klienci' };
 const KAT_ODP = {
   pilne: ['pilne', 'bad'], wazne: ['ważne', 'warn'], zwykle: ['zwykłe', ''], odmowa: ['odmowa', ''],
   automat: ['automat', ''], bounce: ['nie doszedł', 'bad'],
@@ -2465,7 +2465,7 @@ async function ustawienia(box, { settings: cfg }) {
       </div>
       <div class="card"><h3>Realizacje w mailach</h3>
         <p class="small muted" style="margin-top:0">Agent wstawia je zawsze w tej samej formie, maks. 3, a na końcu „Więcej realizacji: 21project.pl/realizacje/”. Zaznacz, przy których ofertach pokazywać daną stronę.</p>
-        ${[...(cfg.portfolio || []), { url: '', offers: ['strona', 'panel', 'pakiet'] }].map((p) => `<div data-pf class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        ${[...(cfg.portfolio || []), { url: '', offers: ['strona', 'reklamy', 'panel', 'pakiet'] }].map((p) => `<div data-pf class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:10px">
           <input class="inp" name="pfUrl" value="${esc(p.url)}" placeholder="dodaj: domena.pl" style="max-width:14rem;margin:0">
           ${Object.entries(OFERTA).map(([k, n]) => `<label class="small"><input type="checkbox" name="pfOffer" value="${k}" ${(p.offers || []).includes(k) ? 'checked' : ''}> ${n}</label>`).join('')}
         </div>`).join('')}
