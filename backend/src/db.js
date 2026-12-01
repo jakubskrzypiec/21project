@@ -410,6 +410,48 @@ function migrate() {
       results TEXT NOT NULL DEFAULT '[]'
     );
   `));
+  // Status i notatka do leadów z formularza Meta (same leady żyją w Meta — tu tylko nasze uwagi).
+  krok('karteczki leadów z kampanii', () => db.exec(`
+    CREATE TABLE IF NOT EXISTS meta_lead_notes (
+      lead_id TEXT PRIMARY KEY,
+      status TEXT NOT NULL DEFAULT 'nowy',
+      notatka TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL
+    );
+  `));
+  // Plan dnia (zadania i przypomnienia) oraz powiadomienia push na telefon.
+  krok('plan dnia i powiadomienia', () => db.exec(`
+    CREATE TABLE IF NOT EXISTS plan_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      day TEXT NOT NULL,                 -- YYYY-MM-DD w strefie panelu
+      time TEXT,                         -- HH:MM albo NULL (zadanie na cały dzień)
+      title TEXT NOT NULL,
+      notes TEXT,
+      done INTEGER NOT NULL DEFAULT 0,
+      done_at TEXT,
+      source TEXT NOT NULL DEFAULT 'reczna',   -- reczna | asystent | lead
+      ref TEXT                                 -- np. meta:<id leada>, asystent:<klucz>
+    );
+    CREATE INDEX IF NOT EXISTS idx_plan_day ON plan_items(day);
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      endpoint TEXT PRIMARY KEY,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      user_agent TEXT,
+      last_ok TEXT
+    );
+    CREATE TABLE IF NOT EXISTS push_sent (
+      key TEXT PRIMARY KEY,
+      sent_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS meta_leads_seen (
+      lead_id TEXT PRIMARY KEY,
+      seen_at TEXT NOT NULL
+    );
+  `));
 }
 
 function init() {

@@ -2,7 +2,14 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="/admin/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/admin/assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="21project">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#111111">
 <meta name="robots" content="noindex,nofollow">
 <title>Panel 21 project — logowanie</title>
 <link rel="icon" href="/admin/assets/favicon.svg" type="image/svg+xml">
@@ -121,7 +128,9 @@ form.addEventListener('submit', async (e) => {
     if (!res.ok) throw new Error(data.error || 'Logowanie nie powiodło się.');
     // Zapas na wypadek zgubionego ciasteczka — panel dokłada go do każdego żądania.
     try { if (data.token) localStorage.setItem('p21token', data.token); } catch (e3) {}
-    location.href = '/admin';
+    // W aplikacji na telefonie (ikona na ekranie początkowym) zaczynamy od planu dnia.
+    var apka = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+    location.href = apka ? '/admin/#/plan' : '/admin';
   } catch (e2) {
     err.textContent = e2.message;
     err.hidden = false;

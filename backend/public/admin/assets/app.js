@@ -230,6 +230,248 @@ const scoreTag = (s) =>
 
 const views = {};
 
+/* --- Plan dnia ---
+   Wszystko z datą w jednym miejscu: Twoje zadania i przypomnienia, spotkania,
+   terminy projektów. Na telefonie (ikona na ekranie początkowym) przychodzą
+   powiadomienia: przed terminami, o nowych leadach i rano plan na dziś. */
+
+const dzienLokalny = (d = new Date()) => d.toLocaleDateString('sv-SE');
+const dodajDzien = (dzien, n) => {
+  const [r, m, d] = dzien.split('-').map(Number);
+  return dzienLokalny(new Date(r, m - 1, d + n));
+};
+const czyAplikacja = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const czyIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+let trybPlanu = 'dzis';
+
+const TYP_PLANU = { spotkanie: 'Spotkanie', termin: 'Termin', zadanie: '' };
+const krotkaData = (dzien) => `${Number(dzien.slice(8))}.${dzien.slice(5, 7)}`;
+
+/** Jeden wiersz planu. Stuknięcie w treść otwiera edycję, kółko po lewej odhacza. */
+function pozycjaPlanu(p) {
+  const typ = TYP_PLANU[p.typ] || '';
+  const meta = [
+    typ && `<span class="pTyp ${p.typ}">${typ}</span>`,
+    p.zalegle && `<span class="pTyp zalegle">z ${krotkaData(p.day)}</span>`,
+    p.notes && `<span>${esc(String(p.notes).slice(0, 140))}</span>`,
+  ].filter(Boolean).join('');
+  const tresc = `<span class="pTytul">${esc(p.title)}</span>${meta ? `<span class="pMeta">${meta}</span>` : ''}`;
+  return `<div class="pWiersz ${p.typ}${p.done ? ' zrobione' : ''}${p.zalegle ? ' zalegle' : ''}">
+    ${p.edytowalne
+      ? `<label class="pOdhacz"><input type="checkbox" data-odhacz="${p.planId}" ${p.done ? 'checked' : ''} aria-label="Zrobione"><span></span></label>`
+      : `<span class="pZnak ${p.typ}" aria-hidden="true"></span>`}
+    <span class="pGodz">${p.time ? esc(p.time) : ''}</span>
+    ${p.edytowalne
+      ? `<button type="button" class="pTresc" data-edytuj="${p.planId}">${tresc}</button>`
+      : p.link ? `<a class="pTresc" href="${esc(p.link)}">${tresc}</a>` : `<span class="pTresc">${tresc}</span>`}
+  </div>`;
+}
+
+
+function planModal(prefill = {}, id = null) {
+  openModal(id ? 'Edytuj wpis' : 'Nowy wpis w planie', `
+    <label class="f">Co masz zrobić<input name="title" required value="${esc(prefill.title || '')}" placeholder="np. Zadzwonić do Dudka"></label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <label class="f">Dzień<input type="date" name="day" required value="${esc(prefill.day || dzienLokalny())}"></label>
+      <label class="f">Godzina (przypomnienie)<input type="time" name="time" value="${esc(prefill.time || '')}"></label>
+    </div>
+    <label class="f">Notatka<textarea name="notes" style="min-height:4.5rem">${esc(prefill.notes || '')}</textarea></label>
+    ${id ? '<button type="button" class="btn ghost sm" id="planUsun">Usuń wpis</button>' : ''}`,
+    async (data) => {
+      const body = { title: data.title, day: data.day, time: data.time || null, notes: data.notes || '' };
+      if (id) await api(`/plan/pozycje/${id}`, { method: 'PATCH', body });
+      else await api('/plan/pozycje', { method: 'POST', body: { ...body, source: prefill.source, ref: prefill.ref } });
+      toast(data.time ? `Zapisano — przypomnę przed ${data.time}.` : 'Zapisano w planie.');
+      if (location.hash.startsWith('#/plan')) render();
+    });
+  const usunBtn = $('#planUsun');
+  if (usunBtn) usunBtn.onclick = async () => {
+    if (!confirm('Usunąć ten wpis?')) return;
+    await api(`/plan/pozycje/${id}`, { method: 'DELETE' });
+    modal.close();
+    toast('Usunięto.');
+    render();
+  };
+}
+
+const b64NaBajty = (b64) => {
+  const s = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(s, (c) => c.charCodeAt(0));
+};
+
+async function subskrypcjaTegoUrzadzenia() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
+  const reg = await navigator.serviceWorker.getRegistration('/admin/');
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+
+async function wlaczPowiadomienia() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    throw new Error(czyIOS() && !czyAplikacja()
+      ? 'Na iPhonie najpierw dodaj panel do ekranu początkowego i otwórz go z ikony.'
+      : 'Ta przeglądarka nie obsługuje powiadomień push.');
+  }
+  const zgoda = await Notification.requestPermission();
+  if (zgoda !== 'granted') throw new Error('Powiadomienia są zablokowane. Włącz je w Ustawieniach telefonu → Powiadomienia → 21project.');
+  const reg = await navigator.serviceWorker.register('/admin/sw.js', { scope: '/admin/' });
+  await navigator.serviceWorker.ready;
+  const { kluczPubliczny } = await api('/plan/push');
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64NaBajty(kluczPubliczny) });
+  await api('/plan/push/subskrypcja', { method: 'POST', body: { subscription: sub.toJSON() } });
+}
+
+/** Karta powiadomień: tylko gdy trzeba coś zrobić. Włączone = mały link na dole planu. */
+function kartaPowiadomien(maSub) {
+  if (maSub) return '';
+  if (czyIOS() && !czyAplikacja()) {
+    return `<div class="pKarta pInfo"><b>Zrób z panelu aplikację</b>
+      <ol><li>W Safari stuknij <b>Udostępnij</b> (kwadrat ze strzałką).</li>
+      <li><b>Do ekranu początkowego</b> → <b>Dodaj</b>.</li>
+      <li>Otwórz panel z ikony <b>21project</b> i włącz tu powiadomienia.</li></ol></div>`;
+  }
+  return `<div class="pKarta pInfo"><span>Włącz powiadomienia: przypomnienia, nowe leady i plan na rano.</span>
+    <button class="pBtn mocny" type="button" id="pushWlacz">Włącz</button></div>`;
+}
+
+views['/plan'] = async () => {
+  view.innerHTML = '<div class="empty">Wczytywanie…</div>';
+  const dzis = dzienLokalny();
+  const jutro = dodajDzien(dzis, 1);
+  const od = trybPlanu === 'jutro' ? jutro : dzis;
+  const doDnia = trybPlanu === 'tydzien' ? dodajDzien(dzis, 6) : od;
+  const [d, push, sub] = await Promise.all([
+    api(`/plan?od=${od}&do=${doDnia}`),
+    api('/plan/push').catch(() => ({ urzadzen: 0 })),
+    subskrypcjaTegoUrzadzenia().catch(() => null),
+  ]);
+
+  const dni = Object.entries(d.dni);
+  const nazwaDnia = (dzien) => (dzien === dzis ? 'Dziś' : dzien === jutro ? 'Jutro' : '') ;
+  const sekcjaDnia = ([dzien, lista]) => {
+    const otwarte = lista.filter((p) => !p.done).length;
+    return `<section class="pDzien">
+      <h2>${nazwaDnia(dzien) ? `${nazwaDnia(dzien)} <small>${esc(dayName(dzien))}</small>` : esc(dayName(dzien))}
+        ${lista.length ? `<span class="pLicznik">${otwarte}/${lista.length}</span>` : ''}</h2>
+      ${lista.length ? lista.map(pozycjaPlanu).join('') : '<p class="pPusto">Nic nie zaplanowane.</p>'}
+    </section>`;
+  };
+
+  view.innerHTML = `<div class="pPlan">
+    <header class="pNaglowek">
+      <h1>Plan dnia</h1>
+      <p>${esc(dayName(dzis))}</p>
+    </header>
+    <div class="pZakladki" role="tablist">
+      ${[['dzis', 'Dziś'], ['jutro', 'Jutro'], ['tydzien', '7 dni']].map(([k, t]) =>
+        `<button type="button" role="tab" class="${trybPlanu === k ? 'aktywna' : ''}" data-tryb="${k}">${t}</button>`).join('')}
+    </div>
+    ${kartaPowiadomien(Boolean(sub))}
+    <form class="pSzybki" id="planSzybki">
+      <input name="title" placeholder="Dopisz, np. 14:30 telefon do Sorex" autocomplete="off" enterkeyhint="done" required>
+      <button type="submit" aria-label="Dodaj">Dodaj</button>
+    </form>
+    ${trybPlanu === 'dzis' ? '<div id="asystentBox"><div class="pKarta"><h3>Co dziś zrobić</h3><p class="pPusto">Asystent przegląda leady, wyceny i projekty…</p></div></div>' : ''}
+    ${d.googleError && d.googleError !== 'not_connected' ? `<div class="notice warn">Google Calendar: ${esc(d.googleError)}</div>` : ''}
+    ${d.zalegle?.length ? `<section class="pDzien pZalegle"><h2>Zaległe <small>zrób albo przenieś na inny dzień</small></h2>${d.zalegle.map(pozycjaPlanu).join('')}</section>` : ''}
+    ${dni.map(sekcjaDnia).join('')}
+    ${sub ? `<p class="pStopka">Powiadomienia włączone na tym telefonie · <button type="button" class="pLink" id="pushTest">wyślij próbne</button></p>` : ''}
+    <button type="button" class="pPlus" id="planNowy" aria-label="Nowy wpis">+</button>
+  </div>`;
+
+  $('#planNowy').onclick = () => planModal({ day: od });
+  view.querySelectorAll('[data-tryb]').forEach((b) => { b.onclick = () => { trybPlanu = b.dataset.tryb; render(); }; });
+  $('#planSzybki').onsubmit = async (e) => {
+    e.preventDefault();
+    let title = String(new FormData(e.target).get('title') || '').trim();
+    let time = null;
+    // „14:30 telefon do Sorex” albo „telefon do Sorex 14:30” — godzina z tekstu.
+    const naPoczatku = title.match(/^(\d{1,2})[:.](\d{2})\s+(.+)$/);
+    const naKoncu = title.match(/^(.+?)\s+(?:o\s+)?(\d{1,2})[:.](\d{2})$/);
+    if (naPoczatku) { time = `${naPoczatku[1].padStart(2, '0')}:${naPoczatku[2]}`; title = naPoczatku[3]; }
+    else if (naKoncu) { time = `${naKoncu[2].padStart(2, '0')}:${naKoncu[3]}`; title = naKoncu[1]; }
+    try {
+      await api('/plan/pozycje', { method: 'POST', body: { title, time, day: od } });
+      toast(time ? `Dodano — przypomnę przed ${time}.` : 'Dodano do planu.');
+      render();
+    } catch (err) { toast(err.message, true); }
+  };
+  view.querySelectorAll('[data-odhacz]').forEach((c) => {
+    c.onchange = async () => {
+      c.closest('.pWiersz').classList.toggle('zrobione', c.checked);
+      try { await api(`/plan/pozycje/${c.dataset.odhacz}`, { method: 'PATCH', body: { done: c.checked } }); }
+      catch (err) { toast(err.message, true); c.checked = !c.checked; }
+    };
+  });
+  const wszystkie = [...dni.flatMap(([, l]) => l), ...(d.zalegle || [])];
+  view.querySelectorAll('[data-edytuj]').forEach((b) => {
+    b.onclick = () => {
+      const p = wszystkie.find((x) => String(x.planId) === b.dataset.edytuj);
+      if (p) planModal({ title: p.title, day: p.day, time: p.time, notes: p.notes }, p.planId);
+    };
+  });
+  const wlacz = $('#pushWlacz');
+  if (wlacz) wlacz.onclick = async () => {
+    wlacz.disabled = true;
+    try { await wlaczPowiadomienia(); toast('Powiadomienia włączone.'); render(); }
+    catch (err) { toast(err.message, true); wlacz.disabled = false; }
+  };
+  const test = $('#pushTest');
+  if (test) test.onclick = async () => {
+    try { const r = await api('/plan/push/test', { method: 'POST' }); toast(`Wysłano na ${r.wyslano} z ${r.urzadzen} urządzeń.`); }
+    catch (err) { toast(err.message, true); }
+  };
+  if (trybPlanu === 'dzis') zaladujAsystenta(false);
+  odswiezajCo(300, () => !document.activeElement?.matches?.('#planSzybki input'));
+};
+
+async function zaladujAsystenta(odswiez) {
+  const box = $('#asystentBox');
+  if (!box) return;
+  try {
+    const a = await api(`/plan/asystent${odswiez ? '?odswiez=1' : ''}`);
+    if (!$('#asystentBox')) return;
+    box.innerHTML = `<div class="pKarta pAsystent">
+      <div class="pKartaGora">
+        <h3>Co dziś zrobić <span class="pLicznik">${a.lista.length}</span></h3>
+        <button class="pLink" type="button" id="asystentOdswiez">Odśwież</button>
+      </div>
+      ${a.lista.length ? a.lista.map((s) => `<div class="pSug p${s.priorytet}">
+          <div class="pSugTresc">
+            ${s.link ? `<a href="${esc(s.link)}">${esc(s.tytul)}</a>` : `<b>${esc(s.tytul)}</b>`}
+            <p>${esc(s.powod)}</p>
+          </div>
+          <div class="pSugAkcje">
+            <button class="pBtn" type="button" data-sug-dodaj="${esc(s.klucz)}">+ Do planu</button>
+            <button class="pBtn cichy" type="button" data-sug-odrzuc="${esc(s.klucz)}">Pomiń</button>
+          </div>
+        </div>`).join('')
+        : '<p class="pPusto">Na dziś nic pilnego — leady obsłużone, terminy pod kontrolą.</p>'}
+      <p class="pStopka">${a.ai ? 'Ułożone przez AI' : 'Wyliczone z leadów, wycen i projektów'} · ${relTime(a.ts)}</p>
+    </div>`;
+    $('#asystentOdswiez').onclick = () => { box.querySelector('.pAsystent').style.opacity = '.5'; zaladujAsystenta(true); };
+    box.querySelectorAll('[data-sug-dodaj]').forEach((b) => {
+      b.onclick = async () => {
+        const s = a.lista.find((x) => x.klucz === b.dataset.sugDodaj);
+        try {
+          await api('/plan/asystent/dodaj', { method: 'POST', body: { klucz: s.klucz, tytul: s.tytul, powod: s.powod } });
+          toast('Dodano do planu na dziś.');
+          render();
+        } catch (err) { toast(err.message, true); }
+      };
+    });
+    box.querySelectorAll('[data-sug-odrzuc]').forEach((b) => {
+      b.onclick = async () => {
+        b.closest('.pSug').remove();
+        try { await api('/plan/asystent/odrzuc', { method: 'POST', body: { klucz: b.dataset.sugOdrzuc } }); } catch { /* nic */ }
+      };
+    });
+  } catch (err) {
+    box.innerHTML = `<div class="notice warn">Asystent: ${esc(err.message)}</div>`;
+  }
+}
+
+
 /* --- Pulpit --- */
 /**
  * Panel wylogowuje i rozłącza Google z jednego powodu naraz: hosting kasuje
@@ -543,6 +785,208 @@ views['/ruch'] = async () => {
     </div>`;
 
   odswiezajCo(120);
+};
+
+/* --- Kampania Meta (FB + IG) --- */
+const STATUS_META = {
+  ACTIVE: ['aktywna', 'ok'], PAUSED: ['wstrzymana', 'warn'], IN_PROCESS: ['w weryfikacji', 'warn'],
+  PENDING_REVIEW: ['w weryfikacji', 'warn'], WITH_ISSUES: ['problem', 'bad'], DISAPPROVED: ['odrzucona', 'bad'],
+  CAMPAIGN_PAUSED: ['kampania wstrzymana', 'warn'], ADSET_PAUSED: ['zestaw wstrzymany', 'warn'], ARCHIVED: ['zakończona', ''],
+};
+const statusMeta = (s) => {
+  const [txt, cls] = STATUS_META[s] || [s ? s.toLowerCase() : '—', ''];
+  return `<span class="tag ${cls}">${esc(txt)}</span>`;
+};
+const zlGr = (n) => (n == null ? '—' : `${new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(n)} zł`);
+
+/** Krótka ocena w jednym zdaniu, żeby nie trzeba było czytać tabel. */
+function ocenaKampanii(d) {
+  const r = d.razem;
+  if (!r || r.wydane < 1) return ['info', 'Kampania jeszcze nic nie wydała — Meta zwykle startuje po weryfikacji reklam (od kilku minut do kilku godzin).'];
+  if (d.tempo.minelo < 4) return ['info', `Faza uczenia (dzień ${d.tempo.minelo}). Przez pierwsze 4–5 dni nic nie zmieniaj — liczby dopiero się układają.`];
+  if (!r.leady && r.wydane >= 150) return ['bad', `Wydane ${zlGr(r.wydane)} i ani jednego leada. Sprawdź reklamy z najniższym CTR i rozważ wyłączenie najsłabszej.`];
+  if (r.kosztLeada != null && r.kosztLeada > d.celKosztuLeada * 1.5) return ['warn', `Lead kosztuje ${zlGr(r.kosztLeada)} — drożej niż cel ${zlGr(d.celKosztuLeada)}. Wyłącz reklamę z najwyższym kosztem leada.`];
+  if (r.kosztLeada != null && r.kosztLeada <= d.celKosztuLeada) return ['ok', `Dobrze: lead po ${zlGr(r.kosztLeada)} (cel ≤ ${zlGr(d.celKosztuLeada)}). Dzwoń do każdego w ciągu godziny.`];
+  return ['info', 'Kampania działa. Pilnuj kosztu leada i szybkiego kontaktu z każdym zgłoszeniem.'];
+}
+
+/** Leady z formularza Meta — z danymi do kontaktu, najnowsze na górze. */
+function tabelaLeadow(d) {
+  const naglowek = `<h2 class="sec">Leady z formularza (${fmtNum((d.leady || []).length)})</h2>`;
+  if (d.leadyBlad) {
+    return `${naglowek}<div class="notice warn">
+      Liczby kampanii działają, ale Meta nie oddała danych kontaktowych: ${esc(d.leadyBlad)}<br>
+      Token w Railway (<b>META_ACCESS_TOKEN</b>) potrzebuje uprawnienia <code>leads_retrieval</code> i dostępu do strony 21project.
+      Do tego czasu dane są w <a href="${esc(d.linkLeadow)}" target="_blank" rel="noopener">Leadach w Meta</a>.</div>`;
+  }
+  if (!d.leady?.length) return `${naglowek}<div class="card"><div class="empty">Jeszcze nikt nie wypełnił formularza.</div></div>`;
+  const statusy = d.statusy || Object.keys(ETAP_LEADA);
+  const ile = (s) => d.leady.filter((l) => (l.status || 'nowy') === s).length;
+  const filtry = `<div class="row" id="leadFiltry" style="margin-bottom:14px;flex-wrap:wrap;gap:8px">
+    <button class="btn sm" type="button" data-filtr="">Wszystkie (${d.leady.length})</button>
+    ${statusy.filter(ile).map((s) => `<button class="btn ghost sm" type="button" data-filtr="${s}">${esc(ETAP_LEADA[s]?.[0] || s)} (${ile(s)})</button>`).join('')}
+  </div>`;
+  return `${naglowek}${filtry}<div class="grid g3" id="leadKarty">${d.leady.map((l) => karteczkaLeada(l, statusy)).join('')}</div>`;
+}
+
+/** Etapy pracy z leadem: [etykieta, kolor znacznika]. */
+const ETAP_LEADA = {
+  nowy: ['Nowy — zadzwoń', 'new'], nie_odbiera: ['Nie odbiera', 'warn'], zadzwoniono: ['Rozmowa była', ''],
+  spotkanie: ['Spotkanie umówione', 'ok'], wycena: ['Wycena wysłana', 'ok'], klient: ['Klient ✓', 'ok'], odpada: ['Odpada', 'bad'],
+};
+
+function karteczkaLeada(l, statusy) {
+  const swiezy = Date.now() - new Date(l.kiedy) < 86400000;
+  const [etykieta, kolor] = ETAP_LEADA[l.status] || ETAP_LEADA.nowy;
+  const link = (u) => (/^https?:/i.test(u) ? u : `https://${u}`);
+  const wiersz = (label, html) => (html ? `<div style="margin-top:6px"><span class="sub">${label}:</span> ${html}</div>` : '');
+  return `<div class="card leadCard" data-lead="${esc(l.id)}" data-status="${esc(l.status || 'nowy')}">
+    <div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px">
+      <h3 style="margin:0">${esc(l.imie || 'Bez imienia')}</h3>
+      <span class="tag ${kolor}" data-etykieta>${esc(etykieta)}</span>
+    </div>
+    <div class="sub" style="margin-top:4px">${swiezy ? '<b>nowy</b> · ' : ''}${fmtDateTime(l.kiedy)} · ${esc(l.reklama.replace(/^21P_/, ''))}</div>
+    ${wiersz('Telefon', l.telefon ? `<a href="tel:${esc(l.telefon.replace(/\s/g, ''))}">${esc(l.telefon)}</a>` : '')}
+    ${wiersz('E-mail', l.email ? `<a href="mailto:${esc(l.email)}">${esc(l.email)}</a>` : '')}
+    ${wiersz('Zajmuje się', esc(l.zawod))}
+    ${wiersz('Strona www', esc(l.maStrone))}
+    ${wiersz('Portfolio', l.strona ? `<a href="${esc(link(l.strona))}" target="_blank" rel="noopener">${esc(l.strona)}</a>` : '')}
+    ${l.inne.map((x) => wiersz(esc(x.pytanie), esc(x.odpowiedz))).join('')}
+    <label class="f" style="margin:14px 0 8px">Etap
+      <select data-pole="status">${statusy.map((s) => `<option value="${s}" ${s === (l.status || 'nowy') ? 'selected' : ''}>${esc(ETAP_LEADA[s]?.[0] || s)}</option>`).join('')}</select>
+    </label>
+    <label class="f" style="margin:0">Notatka
+      <textarea data-pole="notatka" style="min-height:90px" placeholder="np. dzwonić po 16, chce stronę + SEO, wycena 4500 zł">${esc(l.notatka || '')}</textarea>
+    </label>
+    <div class="row" style="justify-content:space-between;margin-top:8px">
+      <span class="sub" data-zapis>${l.notatkaZmieniona ? `zapisano ${relTime(l.notatkaZmieniona)}` : ''}</span>
+      <span class="row" style="gap:6px">
+        <button class="btn ghost sm" type="button" data-zaplanuj data-imie="${esc(l.imie || '')}" data-tel="${esc(l.telefon || '')}">Zaplanuj</button>
+        <button class="btn sm" type="button" data-zapisz>Zapisz notatkę</button>
+      </span>
+    </div>
+  </div>`;
+}
+
+/** Zapis statusu od razu po zmianie, notatki — przyciskiem albo po wyjściu z pola. */
+function wireKarteczki() {
+  const zapisz = async (karta, body) => {
+    const info = karta.querySelector('[data-zapis]');
+    info.textContent = 'zapisuję…';
+    try {
+      await api(`/kampania/leady/${karta.dataset.lead}`, { method: 'PATCH', body });
+      info.textContent = 'zapisano przed chwilą';
+      karta.dataset.notatkaZapisana = karta.querySelector('[data-pole="notatka"]').value;
+    } catch (err) {
+      info.textContent = 'nie zapisano';
+      toast(err.message, true);
+    }
+  };
+  document.querySelectorAll('.leadCard').forEach((karta) => {
+    const pole = karta.querySelector('[data-pole="notatka"]');
+    karta.dataset.notatkaZapisana = pole.value;
+    karta.querySelector('[data-pole="status"]').onchange = (e) => {
+      const [txt, kolor] = ETAP_LEADA[e.target.value] || ETAP_LEADA.nowy;
+      const tag = karta.querySelector('[data-etykieta]');
+      tag.textContent = txt;
+      tag.className = `tag ${kolor}`;
+      karta.dataset.status = e.target.value;
+      zapisz(karta, { status: e.target.value });
+    };
+    karta.querySelector('[data-zapisz]').onclick = () => zapisz(karta, { notatka: pole.value });
+    // Termin przy leadzie → wpis w planie dnia z przypomnieniem na telefon.
+    const plan = karta.querySelector('[data-zaplanuj]');
+    plan.onclick = () => planModal({
+      title: `Zadzwonić: ${plan.dataset.imie || 'lead z reklamy'}`,
+      notes: [plan.dataset.tel, pole.value].filter(Boolean).join(' · '),
+      day: dodajDzien(dzienLokalny(), 1), time: '10:00', source: 'lead', ref: `meta:${karta.dataset.lead}`,
+    });
+    pole.onblur = () => { if (pole.value !== karta.dataset.notatkaZapisana) zapisz(karta, { notatka: pole.value }); };
+  });
+  document.querySelectorAll('#leadFiltry [data-filtr]').forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll('#leadFiltry [data-filtr]').forEach((x) => x.classList.toggle('ghost', x !== b));
+      document.querySelectorAll('.leadCard').forEach((k) => {
+        k.style.display = !b.dataset.filtr || k.dataset.status === b.dataset.filtr ? '' : 'none';
+      });
+    };
+  });
+}
+
+views['/kampania'] = async () => {
+  view.innerHTML = '<div class="empty">Wczytywanie…</div>';
+  const odswiez = new URLSearchParams(location.hash.split('?')[1] || '').get('odswiez') === '1';
+  const d = await api(`/kampania${odswiez ? '?odswiez=1' : ''}`);
+  const t = d.tempo;
+
+  const naglowek = `
+    <h1 class="page">Kampania</h1>
+    <p class="sub">${esc(d.nazwa)} · Facebook + Instagram · ${fmtDate(d.start)} – ${fmtDate(d.koniec)}</p>
+    <div class="row" style="margin-bottom:18px">
+      <a class="btn sm" href="${esc(d.linkMenedzera)}" target="_blank" rel="noopener">Menedżer reklam</a>
+      <a class="btn ghost sm" href="${esc(d.linkLeadow)}" target="_blank" rel="noopener">Leady w Meta</a>
+      ${d.polaczono ? '<a class="btn ghost sm" href="#/kampania?odswiez=1">Odśwież dane</a>' : ''}
+    </div>`;
+
+  if (!d.polaczono) {
+    const dniKampanii = Math.max(1, Math.round((new Date(d.koniec) - new Date(d.start)) / 86400000) + 1);
+    view.innerHTML = `${naglowek}
+      <div class="notice warn">
+        Panel nie jest jeszcze połączony z Meta, więc nie widać wydatków ani leadów.
+        W Railway → zmienne serwisu dodaj <b>META_ACCESS_TOKEN</b> (token z uprawnieniem <code>ads_read</code>,
+        najlepiej token użytkownika systemowego z Business Managera) i zrób redeploy.
+      </div>
+      <div class="grid g4">
+        ${kpi(zlGr(d.budzet), 'budżet całkowity (twardy limit)')}
+        ${kpi(fmtNum(t.zostaloDni), 'dni do końca kampanii')}
+        ${kpi(zlGr(d.budzet / dniKampanii), 'planowo dziennie')}
+        ${kpi(`≤ ${zlGr(d.celKosztuLeada)}`, 'cel: koszt jednego leada')}
+      </div>
+      <div class="card" style="margin-top:1px"><h3>Co robić z leadami</h3>
+        <p>Każdy lead: telefon lub SMS w ciągu godziny, koncepcja pierwszego ekranu w 24–48 h, przypomnienie po 2 i 5 dniach.</p>
+      </div>`;
+    return;
+  }
+
+  const r = d.razem;
+  const [poziom, zdanie] = ocenaKampanii(d);
+  view.innerHTML = `${naglowek}
+    <div class="notice ${poziom === 'ok' ? 'info' : poziom}">${esc(zdanie)}</div>
+
+    <div class="grid g4">
+      ${kpi(fmtNum(r.leady), 'leadów z formularza')}
+      ${kpi(zlGr(r.kosztLeada), `koszt leada (cel ≤ ${zlGr(d.celKosztuLeada)})`)}
+      ${kpi(zlGr(r.wydane), `wydane z ${zlGr(d.budzet)}`)}
+      ${kpi(fmtNum(t.zostaloDni), 'dni do końca')}
+      ${kpi(`${r.ctr.toFixed(2)}%`, 'CTR (kliknięcia w link)')}
+      ${kpi(zlGr(r.cpm), 'koszt 1000 wyświetleń (CPM)')}
+      ${kpi(fmtNum(r.zasieg), 'osób zobaczyło reklamę')}
+      ${kpi(statusMeta(d.status), 'status kampanii')}
+    </div>
+
+    ${tabelaLeadow(d)}
+
+    <div class="card" style="margin-top:1px">
+      <h3>Budżet: ${zlGr(r.wydane)} z ${zlGr(d.budzet)} (${Math.round(t.procentBudzetu)}%)</h3>
+      <div class="bar"><i style="width:${t.procentBudzetu}%"></i></div>
+      <p class="sub" style="margin-top:10px">Średnio ${zlGr(t.srednioDziennie)} dziennie · zostało ${zlGr(t.zostaloBudzetu)} na ${t.zostaloDni} dni.</p>
+    </div>
+
+    <div class="card" style="margin-top:1px"><h3>Wydatki dzień po dniu</h3>
+      ${d.dni.length ? chart(d.dni, 'wydane') : '<div class="empty">Jeszcze brak danych dziennych.</div>'}
+    </div>
+
+    <h2 class="sec">Reklamy</h2>
+    <div class="card">
+      ${table(['Reklama', 'Status', 'Wydane', 'Leady', 'Koszt leada', 'CTR', 'CPM'], d.reklamy, (a) => `<tr>
+        <td>${esc(a.nazwa)}</td><td>${statusMeta(a.status)}</td><td>${zlGr(a.wydane)}</td>
+        <td>${fmtNum(a.leady)}</td><td>${zlGr(a.kosztLeada)}</td><td>${a.ctr.toFixed(2)}%</td><td>${zlGr(a.cpm)}</td></tr>`)}
+    </div>
+    <p class="sub">Dane z Meta, odświeżane co 10 minut · pobrano ${fmtDateTime(d.pobrano)}.</p>`;
+
+  wireKarteczki();
+  // Nie odświeżamy w trakcie pisania notatki — przepadłby niezapisany tekst.
+  odswiezajCo(600, () => !document.activeElement?.matches?.('.leadCard textarea, .leadCard select'));
 };
 
 /* --- Poczta --- */
@@ -2940,5 +3384,17 @@ applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
     location.href = '/admin/login';
     return;
   }
+  // Aplikacja z ekranu początkowego startuje od planu dnia.
+  if (!location.hash && czyAplikacja()) location.hash = '#/plan';
   render();
+  // Service worker odbiera powiadomienia push; kliknięte otwiera właściwy widok.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/admin/sw.js', { scope: '/admin/' }).catch(() => {});
+    navigator.serviceWorker.addEventListener('message', (e) => {
+      if (e.data?.typ === 'otworz' && e.data.url) {
+        const u = new URL(e.data.url);
+        if (u.hash && u.hash !== location.hash) location.hash = u.hash; else render();
+      }
+    });
+  }
 })();
