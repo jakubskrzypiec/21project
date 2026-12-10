@@ -28,8 +28,8 @@ test('bez tokenu zwraca ustawienia kampanii zamiast błędu', async () => {
   delete process.env.META_ACCESS_TOKEN;
   const d = await metaAds.pobierz();
   assert.equal(d.polaczono, false);
-  assert.equal(d.budzet, 1500);
-  assert.equal(d.campaignId, '120253743872800392');
+  assert.equal(d.budzet, 500);
+  assert.equal(d.campaignId, '120254125698370392');
 });
 
 test('lead z formularza: dane kontaktowe i odpowiedzi na pytania', () => {

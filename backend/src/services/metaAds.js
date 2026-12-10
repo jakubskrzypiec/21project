@@ -14,13 +14,14 @@ const getSetting = (key, fallback) => {
 const API = 'https://graph.facebook.com/v21.0';
 const CACHE_MS = 10 * 60 * 1000;
 
-// Ustawienia kampanii z 18.11.2026 (koniec przesunięty 27.11 na 4.12) — to, co faktycznie poszło do Meta.
+// Kampania grudniowa (runda 1): 500 zł, 10–19.12.2026.
+// Poprzednia: 120253743872800392 (21P_LEADY_DARMOWA_KONCEPCJA_LIS2026, 1500 zł, 18.11–4.12).
 const DOMYSLNA = {
-  campaignId: '120253743872800392',
-  nazwa: '21P_LEADY_DARMOWA_KONCEPCJA_LIS2026',
-  budzet: 1500,
-  start: '2026-11-18',
-  koniec: '2026-12-04',
+  campaignId: '120254125698370392',
+  nazwa: '21P_LEADY_BEZPLATNY_PROJEKT_GRU2026',
+  budzet: 500,
+  start: '2026-12-10',
+  koniec: '2026-12-19',
   celKosztuLeada: 60,
 };
 

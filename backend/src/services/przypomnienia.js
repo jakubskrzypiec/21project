@@ -136,6 +136,16 @@ async function tikLeadowMeta() {
       tresc: [l.zawod, l.telefon].filter(Boolean).join(' · '),
       url: '/admin/#/kampania', tag: `meta:${l.id}`,
     });
+    // Mail z filmikiem — błąd wysyłki nie może zatrzymać powiadomień o kolejnych leadach.
+    try {
+      await require('./automail').wyslijPoLeadzie(l);
+    } catch (err) {
+      console.error('[automail]', l.id, err.message);
+      await push.wyslijRaz(`automail-blad:${l.id}`, {
+        tytul: `Mail z filmikiem nie poszedł: ${l.imie || l.email || 'lead'}`,
+        tresc: 'Wyślij go ręcznie z panelu.', url: '/admin/#/kampania', tag: `automail-blad:${l.id}`,
+      });
+    }
   }
   return n;
 }
