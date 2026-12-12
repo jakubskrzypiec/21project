@@ -811,6 +811,24 @@ function ocenaKampanii(d) {
 }
 
 /** Leady z formularza Meta — z danymi do kontaktu, najnowsze na górze. */
+/** Zakończone kampanie: wynik w jednej linijce i ich leady (etap i notatka zapisują się tak samo). */
+function poprzednieKampanie(d) {
+  const lista = d.poprzednie || [];
+  if (!lista.length) return '';
+  const statusy = d.statusy || Object.keys(ETAP_LEADA);
+  return `<h2 class="sec">Poprzednie kampanie</h2>${lista.map((k) => {
+    if (k.blad) return `<div class="notice warn">${esc(k.nazwa)}: nie udało się pobrać danych z Meta (${esc(k.blad)}).</div>`;
+    const r = k.razem;
+    const daty = k.start ? ` · ${fmtDate(k.start)} – ${fmtDate(k.koniec)}` : '';
+    return `<details class="card" style="margin-bottom:12px">
+      <summary style="cursor:pointer"><b>${esc(k.nazwa.replace(/^21P_/, ''))}</b>${daty}<br>
+        <span class="sub">${fmtNum(r.leady)} leadów · koszt leada ${zlGr(r.kosztLeada)} · wydane ${zlGr(r.wydane)} · zasięg ${fmtNum(r.zasieg)}</span></summary>
+      ${k.leadyBlad ? `<div class="notice warn" style="margin-top:12px">Meta nie oddała danych kontaktowych: ${esc(k.leadyBlad)}</div>`
+        : `<div class="grid g3" style="margin-top:14px">${k.leady.map((l) => karteczkaLeada(l, statusy)).join('') || '<div class="empty">Brak leadów.</div>'}</div>`}
+    </details>`;
+  }).join('')}`;
+}
+
 function tabelaLeadow(d) {
   const naglowek = `<h2 class="sec">Leady z formularza (${fmtNum((d.leady || []).length)})</h2>`;
   if (d.leadyBlad) {
@@ -965,6 +983,7 @@ views['/kampania'] = async () => {
     </div>
 
     ${tabelaLeadow(d)}
+    ${poprzednieKampanie(d)}
 
     <div class="card" style="margin-top:1px">
       <h3>Budżet: ${zlGr(r.wydane)} z ${zlGr(d.budzet)} (${Math.round(t.procentBudzetu)}%)</h3>

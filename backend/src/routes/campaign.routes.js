@@ -12,13 +12,17 @@ router.get('/', async (req, res) => {
   try {
     const dane = await metaAds.pobierz({ odswiez: req.query.odswiez === '1' });
     // Dokładamy nasze uwagi do leadów (status + notatka) z bazy panelu.
-    if (Array.isArray(dane.leady) && dane.leady.length) {
+    // Dotyczy też leadów z poprzednich kampanii.
+    const wszystkie = [dane.leady, ...(dane.poprzednie || []).map((k) => k.leady)].filter((x) => Array.isArray(x) && x.length);
+    if (wszystkie.length) {
       const { db } = require('../db');
       const q = db.prepare('SELECT status, notatka, updated_at FROM meta_lead_notes WHERE lead_id = ?');
-      dane.leady = dane.leady.map((l) => {
+      const dolacz = (lista) => lista.map((l) => {
         const n = q.get(String(l.id));
         return { ...l, status: n?.status || 'nowy', notatka: n?.notatka || '', notatkaZmieniona: n?.updated_at || null };
       });
+      if (Array.isArray(dane.leady)) dane.leady = dolacz(dane.leady);
+      for (const k of dane.poprzednie || []) if (Array.isArray(k.leady)) k.leady = dolacz(k.leady);
     }
     res.json({ ...dane, statusy: STATUSY });
   } catch (err) {

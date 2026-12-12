@@ -25,6 +25,11 @@ const DOMYSLNA = {
   celKosztuLeada: 60,
 };
 
+// Zakończone kampanie — panel dalej pokazuje ich wyniki i leady (z notatkami), pod bieżącą.
+const POPRZEDNIE = [
+  { campaignId: '120253743872800392', nazwa: '21P_LEADY_DARMOWA_KONCEPCJA_LIS2026' },
+];
+
 function ustawienia() {
   return {
     token: process.env.META_ACCESS_TOKEN || '',
@@ -149,6 +154,30 @@ async function pobierzLeady(reklamy, token) {
   }
 }
 
+/** Wynik i leady jednej zakończonej kampanii. Błąd nie psuje widoku bieżącej. */
+async function pobierzPoprzednia(k, token) {
+  try {
+    const pola = 'spend,impressions,reach,clicks,inline_link_clicks,ctr,inline_link_click_ctr,cpm,actions';
+    const [kampania, suma, reklamy] = await Promise.all([
+      graph(`/${k.campaignId}`, { fields: 'name,start_time,stop_time' }, token),
+      graph(`/${k.campaignId}/insights`, { fields: pola, date_preset: 'maximum' }, token),
+      graph(`/${k.campaignId}/ads`, { fields: 'id,name', limit: '50' }, token),
+    ]);
+    const { leady, leadyBlad } = await pobierzLeady(reklamy.data || [], token);
+    return {
+      campaignId: k.campaignId,
+      nazwa: kampania.name || k.nazwa,
+      start: (kampania.start_time || '').slice(0, 10),
+      koniec: (kampania.stop_time || '').slice(0, 10),
+      razem: wiersz(suma.data?.[0]),
+      leady,
+      leadyBlad,
+    };
+  } catch (err) {
+    return { campaignId: k.campaignId, nazwa: k.nazwa, blad: err.message, leady: [] };
+  }
+}
+
 let cache = null;
 
 async function pobierz({ odswiez = false } = {}) {
@@ -175,7 +204,10 @@ async function pobierz({ odswiez = false } = {}) {
       fields: `id,name,effective_status,insights.date_preset(maximum){${pola}}`, limit: '50',
     }, s.token),
   ]);
-  const { leady, leadyBlad } = await pobierzLeady(reklamy.data || [], s.token);
+  const [{ leady, leadyBlad }, poprzednie] = await Promise.all([
+    pobierzLeady(reklamy.data || [], s.token),
+    Promise.all(POPRZEDNIE.filter((k) => k.campaignId !== s.campaignId).map((k) => pobierzPoprzednia(k, s.token))),
+  ]);
 
   const razem = wiersz(suma.data?.[0]);
   const budzet = kampania.lifetime_budget ? Number(kampania.lifetime_budget) / 100 : s.budzet;
@@ -194,6 +226,7 @@ async function pobierz({ odswiez = false } = {}) {
     })),
     leady,
     leadyBlad,
+    poprzednie,
     pobrano: new Date().toISOString(),
   };
   dane.tempo = tempo({ ...s, budzet, start: dane.start, koniec: dane.koniec }, razem.wydane);
@@ -214,4 +247,4 @@ async function pobierzSameLeady() {
   return leady;
 }
 
-module.exports = { pobierz, pobierzSameLeady, liczLeady, wiersz, tempo, lead, DOMYSLNA };
+module.exports = { pobierz, pobierzSameLeady, liczLeady, wiersz, tempo, lead, DOMYSLNA, POPRZEDNIE };
