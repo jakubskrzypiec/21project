@@ -85,3 +85,28 @@
 @media(max-width:860px){.extras,.extras-3{grid-template-columns:1fr}}
 @media(max-width:560px){.auds{grid-template-columns:1fr}.aud{min-height:0}}
 @media(prefers-reduced-motion:reduce){.reveal-on .tile,.reveal-on .aud,.reveal-on .extra{opacity:1;transform:none;transition:none}}
+
+/* przycisk-pigułka zamiast linku z kreską */
+.pill-link{display:inline-flex;align-items:center;gap:12px;padding:16px 28px;border:1px solid #ffffff33;border-radius:999px;background:#ffffff0a;color:#ebeef2;font-size:13px;letter-spacing:.04em;text-decoration:none;transition:background .3s,border-color .3s,color .3s,gap .3s}
+.pill-link:hover{background:#ebeef2;border-color:#ebeef2;color:#08090b;gap:18px}
+/* strona dla pracowni: nagłówki całe białe, bez gradientu */
+.dla-pracowni .projects-title,.dla-pracowni .sec-title,.dla-pracowni h2{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#fff;-webkit-text-fill-color:#fff}
+.dla-pracowni .projects-title .h1-kicker{-webkit-text-fill-color:#a3abb5}
+/* cennik dla pracowni */
+.price-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,1.6vw,24px);max-width:1200px;margin:clamp(34px,4vw,60px) auto 0}
+.price-card{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(32px,3vw,48px) clamp(22px,2.2vw,36px);border:1px solid #ffffff1a;border-radius:20px;background:linear-gradient(180deg,#111318,#08090b);transition:transform .4s cubic-bezier(.2,.7,.2,1),border-color .3s}
+.price-card:hover{transform:translateY(-6px);border-color:#ffffff55}
+.price-card:nth-child(2){border-color:#ffffff40;background:linear-gradient(180deg,#171a20,#0b0c0f)}
+.price-no{font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:#8f98a5}
+.price-card h3{font-family:Bebas,Impact,sans-serif;font-weight:400;font-size:clamp(34px,3vw,48px);letter-spacing:.05em;line-height:1;margin:14px 0 6px;color:#fff}
+.price-desc{font-size:14px;color:#a1a8b4;margin:0}
+.price-val{font-family:Bebas,Impact,sans-serif;font-size:clamp(56px,5.4vw,84px);line-height:1;letter-spacing:.02em;color:#fff;margin:26px 0 22px}
+.price-val span{font-size:.4em;color:#a1a8b4;letter-spacing:.06em}
+.price-card ul{list-style:none;padding:22px 0 0;margin:0 0 30px;border-top:1px solid #ffffff14;width:100%;display:grid;gap:12px;font-size:14px;color:#c9ced6}
+.price-card .pill-link{margin-top:auto}
+.reveal-on .price-card{opacity:0;transform:translateY(32px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1),border-color .3s}
+.reveal-on .price-card.is-in{opacity:1;transform:none}
+.reveal-on .price-card.is-in:hover{transform:translateY(-6px)}
+.price-cards>:nth-child(2){transition-delay:.1s}.price-cards>:nth-child(3){transition-delay:.2s}
+@media(max-width:860px){.price-cards{grid-template-columns:1fr;max-width:460px}}
+@media(prefers-reduced-motion:reduce){.reveal-on .price-card{opacity:1;transform:none;transition:none}}
