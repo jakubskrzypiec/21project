@@ -30,6 +30,7 @@ zwykle jest to około 2–5 tygodni.
 - [Strona główna](https://21project.pl/): studio, oferta i realizacje w skrócie
 - [Oferta i cennik](https://21project.pl/oferta/): pakiety, porównanie i najczęstsze pytania
 - [Realizacje](https://21project.pl/realizacje/): portfolio wdrożonych stron
+- [Strony dla architektów i projektantów](https://21project.pl/strony-internetowe-dla-architektow/): strony dla pracowni architektonicznych, projektantów wnętrz, projektantów ogrodów i studiów wizualizacji; portfolio 10 pracowni, cennik i FAQ
 - [Kontakt](https://21project.pl/kontakt/): formularz, e-mail i telefon
 - [Panele administracyjne dla firm](https://21project.pl/saas/): panele szyte pod firmę: poczta, kalendarz spotkań i rezerwacje, CRM, leady z reklam Meta/Google/TikTok, automatyzacja maili i SMS, lejek sprzedaży, wyceny online, raporty i integracje; zakres i wycena indywidualnie
 - [Polityka prywatności](https://21project.pl/polityka-prywatnosci/)

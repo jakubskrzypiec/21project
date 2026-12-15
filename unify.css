@@ -56,3 +56,7 @@
 .cta-primary,.cf-actions button{background:#e6e9ee;color:#12161c;border-color:#e6e9ee}
 .cta-primary:hover,.cf-actions button:hover{background:#fff;border-color:#fff}
 .cta:focus-visible,.plan-cta:focus-visible,.cf-actions button:focus-visible{outline:2px solid #d2d9e2;outline-offset:4px}
+
+/* fraza SEO nad hasłem w nagłówku H1: mała linijka, hasło zostaje duże */
+.h1-kicker{display:block;font-family:Inter,Arial,sans-serif;font-size:clamp(10px,.9vw,12px);font-weight:400;letter-spacing:.26em;line-height:1.7;text-transform:uppercase;color:#a3abb5;-webkit-text-fill-color:#a3abb5;background:none;text-shadow:none;margin:0 auto 18px;max-width:46em}
+.case-hero .h1-kicker,.projects-title .h1-kicker{margin-left:0}
