@@ -59,4 +59,4 @@
 
 /* fraza SEO nad hasłem w nagłówku H1: mała linijka, hasło zostaje duże */
 .h1-kicker{display:block;font-family:Inter,Arial,sans-serif;font-size:clamp(10px,.9vw,12px);font-weight:400;letter-spacing:.26em;line-height:1.7;text-transform:uppercase;color:#a3abb5;-webkit-text-fill-color:#a3abb5;background:none;text-shadow:none;margin:0 auto 18px;max-width:46em}
-.case-hero .h1-kicker,.projects-title .h1-kicker{margin-left:0}
+.case-hero .h1-kicker{margin-left:0}
