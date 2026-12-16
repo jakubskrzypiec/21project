@@ -145,3 +145,11 @@
 .group-body{position:static;padding:0}
 .group p{max-height:none;opacity:1;color:#aab2be}
 @media(max-width:560px){.group{min-height:300px}}
+
+/* ---------- v4: karuzela od krawędzi do krawędzi ekranu ---------- */
+.port{max-width:none;padding-left:0;padding-right:0}
+.port>.sec-eyebrow,.port>.sec-title,.port>.txt-lead,.port>.car-filters{padding-left:5%;padding-right:5%;box-sizing:border-box}
+.port .car-viewport{padding:0 clamp(12px,1.4vw,24px) 40px}
+.port .car-track{--gap:clamp(12px,1.2vw,20px)}
+.port .slide-info{padding-left:4px;padding-right:4px}
+.port .car-viewport{padding:0 0 40px;margin:0 clamp(12px,1.4vw,24px)}
