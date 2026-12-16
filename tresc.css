@@ -118,6 +118,12 @@
 .devices-big .phone{right:0}
 @media(max-width:860px){.devices,.devices-big{padding-right:0;padding-bottom:15%}.phone,.devices-big .phone{right:2%;bottom:0}}
 
-.sec-actions{display:flex;justify-content:center;margin-top:clamp(34px,4vw,56px)}
-.sec-actions .cta{margin:0;border-radius:5px;font-size:12px;padding:17px 23px;gap:27px;min-width:250px;justify-content:space-between}
+.hero-actions.sec-actions{margin-top:clamp(40px,4.5vw,64px)}
 .txt-lead-center{text-align:center;margin-left:auto;margin-right:auto}
+
+/* kafelki jak karty oferty: zaokrąglone, szklane tło */
+.tiles{gap:clamp(14px,1.8vw,26px);background:none;border:0}
+.tile{border-radius:26px;border:1px solid #ffffff1f;background:linear-gradient(180deg,#ffffff17,#ffffff06 55%,#ffffff0d);-webkit-backdrop-filter:blur(28px) saturate(1.25);backdrop-filter:blur(28px) saturate(1.25);box-shadow:0 1px 0 #ffffff1c inset,0 40px 80px -40px #000;transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1),border-color .3s,background .3s}
+.tile::after{display:none}
+.tile:hover{border-color:#ffffff40;background:linear-gradient(180deg,#ffffff21,#ffffff0a 55%,#ffffff12)}
+.reveal-on .tile.is-in:hover{transform:translateY(-6px)}
