@@ -86,3 +86,25 @@
 
 /* ---------- przyciski w cenniku ---------- */
 .price-card .price-actions{margin-top:auto}
+
+/* ---------- v2: karuzela na całą szerokość, ekrany bez zaokrągleń, proporcje 16:9 ---------- */
+.port{max-width:none;padding-left:0;padding-right:0}
+.port>.sec-eyebrow,.port>.sec-title,.port>.txt-lead,.port>.car-filters{padding-left:5%;padding-right:5%}
+.port>.car-filters{box-sizing:border-box}
+.car-viewport{margin:0;padding:30px clamp(12px,1.6vw,28px) 60px}
+.car-track{--gap:clamp(12px,1.2vw,22px)}
+.slide:not(.is-vis){opacity:1}
+.slide-media{aspect-ratio:16/9;border-radius:0;box-shadow:0 0 0 1px #ffffff1f,0 40px 70px -35px #000}
+.slide-media img,.slide-media video{border-radius:0}
+.slide-media:hover,.slide-media:focus-visible{transform:none;box-shadow:0 0 0 1px #ffffff66,0 50px 80px -35px #000}
+.slide-info{padding:22px 2px 0}
+
+/* ---------- v2: karty grup z ostrym zrzutem strony w wersji na telefon ---------- */
+.group{border-color:#ffffff33;background:#14171c}
+.group img{object-position:top center;filter:none;transform:scale(1)}
+.group::before{background:linear-gradient(180deg,#08090b59 0%,#08090b00 22%,#08090b00 42%,#08090bd9 70%,#08090b 100%)}
+.group:hover img,.group:focus-visible img{transform:scale(1.06);filter:none}
+.group-no{text-shadow:0 2px 20px #000a}
+.group img{object-position:center 18%}
+.group::before{background:linear-gradient(180deg,#08090bb3 0%,#08090b00 24%,#08090b00 34%,#08090beb 60%,#08090b 100%)}
+.group::before{background:linear-gradient(180deg,#08090ba6 0%,#08090b00 22%,#08090b00 44%,#08090be0 70%,#08090b 100%)}

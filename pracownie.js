@@ -46,16 +46,12 @@ if(car){
   all.forEach(slide=>{
     const media=slide.querySelector('.slide-media');
     if(!noHover){
-      media.addEventListener('mouseenter',()=>play(slide));
-      media.addEventListener('mouseleave',()=>stop(slide));
+      media.addEventListener('mouseenter',()=>{play(slide);hovering=true;schedule()});
+      media.addEventListener('mouseleave',()=>{stop(slide);hovering=false;schedule()});
     }
-    media.addEventListener('focus',()=>play(slide));
-    media.addEventListener('blur',()=>stop(slide));
+    media.addEventListener('focus',()=>{play(slide);hovering=true;schedule()});
+    media.addEventListener('blur',()=>{stop(slide);hovering=false;schedule()});
   });
-  car.addEventListener('mouseenter',()=>{hovering=true;schedule()});
-  car.addEventListener('mouseleave',()=>{hovering=false;schedule()});
-  car.addEventListener('focusin',()=>{hovering=true;schedule()});
-  car.addEventListener('focusout',e=>{if(!car.contains(e.relatedTarget)){hovering=false;schedule()}});
 
   // przesunięcie palcem
   let sx=null,sy=null;
