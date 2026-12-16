@@ -82,21 +82,9 @@ if(car){
 }
 
 /* ---------- spacery 3D ---------- */
-const walk=document.querySelector('.walk3d');
-if(walk){
-  const tabs=[...walk.querySelectorAll('[data-walk]')];
-  const vids=[...walk.querySelectorAll('.walk-video')];
-  const caps=[...walk.querySelectorAll('[data-cap]')];
-  let cur=0,seen=false;
-  const playCur=()=>{if(reduce||!seen)return;const v=vids[cur];v.preload='auto';const p=v.play();if(p)p.catch(()=>{})};
-  function show(i){
-    cur=i;
-    tabs.forEach((t,j)=>t.setAttribute('aria-selected',String(j===i)));
-    vids.forEach((v,j)=>{v.classList.toggle('is-on',j===i);if(j!==i){v.pause();v.currentTime=0}});
-    caps.forEach((c,j)=>{c.hidden=j!==i});
-    playCur();
-  }
-  tabs.forEach((t,i)=>t.addEventListener('click',()=>show(i)));
-  new IntersectionObserver(es=>es.forEach(e=>{seen=e.isIntersecting;if(seen)playCur();else vids.forEach(v=>v.pause())}),{threshold:.3}).observe(walk.querySelector('.walk-frame'));
-}
+document.querySelectorAll('.walk-video').forEach(v=>{
+  new IntersectionObserver(es=>es.forEach(e=>{
+    if(e.isIntersecting&&!reduce){v.preload='auto';const p=v.play();if(p)p.catch(()=>{})}else v.pause();
+  }),{threshold:.3}).observe(v);
+});
 })();

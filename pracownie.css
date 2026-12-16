@@ -153,3 +153,33 @@
 .port .car-track{--gap:clamp(12px,1.2vw,20px)}
 .port .slide-info{padding-left:4px;padding-right:4px}
 .port .car-viewport{padding:0 0 40px;margin:0 clamp(12px,1.4vw,24px)}
+
+/* ---------- v5: karty grup bez ikon ---------- */
+.group{min-height:clamp(260px,20vw,320px);justify-content:flex-end}
+.group-no{top:20px;left:24px;font-size:clamp(56px,5vw,80px);line-height:1;color:#ffffff2e}
+.group:hover .group-no{color:#ffffff59}
+.group-body h3{margin-top:0}
+
+/* ---------- v5: pełne białe strzałki ---------- */
+.car-btn{width:66px;height:66px;border:0;background:#e6e9ee;color:#12161c;box-shadow:0 20px 40px -18px #000}
+.car-btn svg{width:24px;height:24px}
+.car-btn:hover{background:#fff;color:#000;transform:scale(1.06)}
+.car-btn:disabled{opacity:.35}
+
+/* ---------- v5: dwa spacery obok siebie ---------- */
+.walk-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2vw,32px);width:min(1600px,100%);margin:clamp(32px,4vw,56px) auto 0}
+.walk-item{margin:0}
+.walk-pair .walk-frame{max-width:none;margin:0}
+.walk-pair .walk-video{opacity:1}
+.walk-item figcaption{margin-top:20px}
+.walk-item figcaption b{display:block;font-family:Bebas,Impact,sans-serif;font-weight:400;font-size:clamp(24px,2vw,32px);letter-spacing:.05em;color:#fff}
+.walk-item figcaption span{display:block;margin-top:6px;font-size:13.5px;line-height:1.7;color:#8f98a5}
+.walk3d{padding-left:clamp(14px,2vw,32px);padding-right:clamp(14px,2vw,32px)}
+.walk3d>.sec-eyebrow,.walk3d>.sec-title,.walk3d>.txt-lead{padding-left:4%;padding-right:4%}
+@media(max-width:860px){.walk-pair{grid-template-columns:1fr}}
+
+/* ---------- v5: panel, duże zrzuty ---------- */
+#dodatki .panel-shots{grid-template-columns:repeat(2,minmax(0,1fr));width:min(1400px,94vw);position:relative;left:50%;transform:translateX(-50%)}
+#dodatki .panel-shots .extra:first-child{grid-column:1/-1}
+#dodatki .panel-shots .extra-frame img{aspect-ratio:1880/936}
+@media(max-width:860px){#dodatki .panel-shots{grid-template-columns:1fr}}
