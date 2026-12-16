@@ -76,8 +76,8 @@
 .dla-pracowni .showcase-head .txt-lead,.dla-pracowni #portfolio-title{margin-left:auto;margin-right:auto}
 .dla-pracowni .hero-actions{justify-content:center}
 .dla-pracowni .cat-head{flex-direction:column;align-items:center;gap:10px}
-.dla-pracowni .phone{right:-2%}
-.dla-pracowni .devices{padding-bottom:5%}
+
+
 .dla-pracowni .work{margin-bottom:clamp(100px,11vw,160px)}
 .dla-pracowni .faq-head{text-align:center}
 .dla-pracowni .faq-head .sec-title{margin-left:auto;margin-right:auto}
@@ -110,3 +110,14 @@
 .price-cards>:nth-child(2){transition-delay:.1s}.price-cards>:nth-child(3){transition-delay:.2s}
 @media(max-width:860px){.price-cards{grid-template-columns:1fr;max-width:460px}}
 @media(prefers-reduced-motion:reduce){.reveal-on .price-card{opacity:1;transform:none;transition:none}}
+
+/* telefon w całości w obszarze odbicia, żeby odbicie i cień nie były ucinane */
+.devices{padding-right:5%}
+.phone{right:0}
+.devices-big{padding-right:4%}
+.devices-big .phone{right:0}
+@media(max-width:860px){.devices,.devices-big{padding-right:0;padding-bottom:15%}.phone,.devices-big .phone{right:2%;bottom:0}}
+
+.sec-actions{display:flex;justify-content:center;margin-top:clamp(34px,4vw,56px)}
+.sec-actions .cta{margin:0;border-radius:5px;font-size:12px;padding:17px 23px;gap:27px;min-width:250px;justify-content:space-between}
+.txt-lead-center{text-align:center;margin-left:auto;margin-right:auto}
