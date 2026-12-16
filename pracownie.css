@@ -108,3 +108,40 @@
 .group img{object-position:center 18%}
 .group::before{background:linear-gradient(180deg,#08090bb3 0%,#08090b00 24%,#08090b00 34%,#08090beb 60%,#08090b 100%)}
 .group::before{background:linear-gradient(180deg,#08090ba6 0%,#08090b00 22%,#08090b00 44%,#08090be0 70%,#08090b 100%)}
+
+/* ---------- v3: karuzela ze zrzutami stron, bez podglądu sąsiednich ---------- */
+.port{max-width:1500px;padding-left:5%;padding-right:5%}
+.port>.sec-eyebrow,.port>.sec-title,.port>.txt-lead,.port>.car-filters{padding-left:0;padding-right:0}
+.car-viewport{margin:0;padding:0 0 40px;overflow:hidden}
+.car-track{--gap:clamp(16px,1.8vw,28px)}
+.slide-media{aspect-ratio:16/10;border-radius:10px;background:#0d0f13;box-shadow:0 0 0 1px #ffffff1a,0 30px 50px -30px #000;transition:box-shadow .4s}
+.slide-media img{position:static;display:block;width:100%;height:100%;object-fit:cover;object-position:top;border-radius:inherit;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.slide-media:hover,.slide-media:focus-visible{transform:none;box-shadow:0 0 0 1px #ffffff66,0 30px 50px -30px #000}
+.slide-media:hover img{transform:scale(1.015)}
+.slide-media{overflow:hidden}
+
+/* strzałki */
+.car-nav{gap:clamp(18px,2.4vw,34px);margin-top:20px}
+.car-btn{width:64px;height:64px;border:1px solid #ffffff2e;background:radial-gradient(circle at 50% 30%,#ffffff14,#ffffff05 70%);color:#ebeef2;box-shadow:0 1px 0 #ffffff1c inset,0 20px 40px -20px #000;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.car-btn svg{width:22px;height:22px;transition:transform .3s cubic-bezier(.2,.7,.2,1)}
+.car-btn:hover{background:#e6e9ee;border-color:#e6e9ee;color:#12161c;transform:none}
+.car-prev:hover svg{transform:translateX(-3px)}
+.car-next:hover svg{transform:translateX(3px)}
+.car-count{font-family:Bebas,Impact,sans-serif;font-size:22px;letter-spacing:.08em;min-width:84px}
+.car-count b{font-size:30px}
+.car-bar{width:min(260px,30vw);height:2px;border-radius:2px}
+.car-bar i{border-radius:2px}
+
+/* ---------- v3: karty grup jak karty oferty, z ikoną ---------- */
+.group{aspect-ratio:auto;min-height:clamp(330px,26vw,400px);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:clamp(26px,2.4vw,36px) clamp(20px,2vw,30px);border-radius:26px;border:1px solid #ffffff1f;background:linear-gradient(180deg,#ffffff17,#ffffff06 55%,#ffffff0d);-webkit-backdrop-filter:blur(28px) saturate(1.25);backdrop-filter:blur(28px) saturate(1.25);box-shadow:0 1px 0 #ffffff1c inset,0 40px 80px -40px #000}
+.group::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:radial-gradient(120% 70% at 50% 0%,#ffffff1f,transparent 60%);opacity:.5;transition:opacity .5s}
+.group:hover::before,.group:focus-visible::before{opacity:1}
+.group:hover,.group:focus-visible{border-color:#ffffff4d;background:linear-gradient(180deg,#ffffff21,#ffffff0a 55%,#ffffff12)}
+.group-icon{display:grid;place-items:center;width:clamp(78px,6.4vw,96px);height:clamp(78px,6.4vw,96px);margin:auto auto clamp(22px,2.2vw,32px);border-radius:50%;border:1px solid #ffffff26;background:radial-gradient(circle at 50% 30%,#ffffff1c,#ffffff05 70%);color:#f1f3f6;transition:transform .6s cubic-bezier(.2,.7,.2,1),border-color .4s}
+.group-icon svg{width:46%;height:46%}
+.group:hover .group-icon{transform:translateY(-6px) scale(1.06);border-color:#ffffff55}
+.group-no{position:absolute;top:22px;left:24px;font-size:clamp(28px,2.2vw,36px);color:#ffffff59;text-shadow:none}
+.group-count{background:#ffffff12;border-color:#ffffff24}
+.group-body{position:static;padding:0}
+.group p{max-height:none;opacity:1;color:#aab2be}
+@media(max-width:560px){.group{min-height:300px}}
