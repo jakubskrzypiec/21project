@@ -195,6 +195,10 @@ Jak to działa: plik ląduje w `DATA_DIR/socjale` pod losową nazwą i jest publ
 `/media/socjale/<nazwa>`, bo Facebook i Instagram pobierają go z tego adresu. TikTok dostaje plik
 bezpośrednio. Pliki opublikowanych postów znikają z dysku po 14 dniach (wpis i linki zostają).
 
+Po dodaniu pliku panel sam proponuje nagłówek, opis i hashtagi (`POST /api/admin/socjale/opis`, wymaga
+`ANTHROPIC_API_KEY`). Przeglądarka wysyła pomniejszone zdjęcie albo cztery kadry z filmu. Pól wypełnionych
+ręcznie nie nadpisuje, a ich treść traktuje jako notatki. Nic nie publikuje się bez kliknięcia.
+
 Ograniczenia platform:
 - Facebook: tylko **strona firmowa**, nie profil prywatny.
 - Instagram: konto **firmowe lub twórcy**, podpięte do tej strony. Zdjęcia tylko w **JPG**, opis do 2200 znaków, do 30 hashtagów.
