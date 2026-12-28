@@ -49,6 +49,17 @@ router.post('/tiktok/tryb', (req, res) => {
 });
 router.post('/tiktok/odlacz', (_req, res) => { socjale.tiktokOdlacz(); res.json(socjale.status()); });
 
+/* ------------------------- podpowiedź opisu (AI) ------------------------- */
+
+router.post('/opis', async (req, res) => {
+  try {
+    res.json(await require('../services/socjaleOpis').zaproponuj(req.body || {}));
+  } catch (err) {
+    if (!err.status) console.error('[socjale opis]', err.message);
+    res.status(err.status || 502).json({ error: err.status ? err.message : 'Nie udało się przygotować opisu. Spróbuj jeszcze raz albo wpisz go ręcznie.' });
+  }
+});
+
 /* --------------------------------- posty --------------------------------- */
 
 router.get('/posty', (_req, res) => {

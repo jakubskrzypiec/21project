@@ -3344,6 +3344,65 @@ const socHashtagi = (t) => {
 };
 const socOpis = (n, o, h) => [String(n || '').trim(), String(o || '').trim(), socHashtagi(h).join(' ')].filter(Boolean).join('\n\n');
 
+/* Podgląd pliku dla podpowiedzi opisu: pomniejszone zdjęcie albo cztery kadry z filmu.
+   Robi to przeglądarka, żeby nie wgrywać dużego filmu dwa razy. */
+async function socKadry(plik) {
+  const film = /^video\//.test(plik.type);
+  const url = URL.createObjectURL(plik);
+  const el = document.createElement(film ? 'video' : 'img');
+  const zdarzenie = (nazwa, start) => new Promise((ok, zle) => {
+    const koniec = (fn, x) => { clearTimeout(t); el.removeEventListener(nazwa, dobrze); el.removeEventListener('error', blad); fn(x); };
+    const dobrze = () => koniec(ok);
+    const blad = () => koniec(zle, new Error('Przeglądarka nie potrafi odczytać tego pliku.'));
+    const t = setTimeout(blad, 15000);
+    el.addEventListener(nazwa, dobrze);
+    el.addEventListener('error', blad);
+    start();
+  });
+  const rysuj = (bok, jakosc) => {
+    const w = film ? el.videoWidth : el.naturalWidth;
+    const h = film ? el.videoHeight : el.naturalHeight;
+    if (!w || !h) throw new Error('Przeglądarka nie potrafi odczytać tego pliku.');
+    const skala = Math.min(1, bok / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * skala));
+    c.height = Math.max(1, Math.round(h * skala));
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; // przezroczysty PNG w JPG byłby czarny
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(el, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', jakosc);
+  };
+  // Serwer przyjmuje razem do 900 KB — szczegółowy obraz schodzi z jakością, aż się zmieści.
+  const wLimicie = (bok, limit) => {
+    for (const [b, j] of [[bok, 0.8], [bok, 0.6], [bok * 0.7, 0.6]]) {
+      const k = rysuj(b, j);
+      if (k.length <= limit) return k;
+    }
+    return rysuj(bok / 2, 0.5);
+  };
+  try {
+    if (!film) {
+      await zdarzenie('load', () => { el.src = url; });
+      return [wLimicie(1280, 850000)];
+    }
+    el.muted = true;
+    el.playsInline = true;
+    el.preload = 'auto';
+    await zdarzenie('loadeddata', () => { el.src = url; });
+    const czas = Number.isFinite(el.duration) ? el.duration : 0;
+    const kadry = [];
+    for (const czesc of czas ? [0.1, 0.35, 0.6, 0.85] : [0]) {
+      if (czas) await zdarzenie('seeked', () => { el.currentTime = czas * czesc; });
+      kadry.push(wLimicie(768, 210000));
+    }
+    return kadry;
+  } finally {
+    el.removeAttribute('src');
+    URL.revokeObjectURL(url);
+  }
+}
+
 function socKartaPolaczen(st) {
   const m = st.meta;
   const t = st.tiktok;
@@ -3445,6 +3504,10 @@ views['/socjale'] = async () => {
       <form id="socForm">
         <label class="f">Zdjęcie albo film<input type="file" name="plik" id="socPlik" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime"></label>
         <div id="socPodglad" style="margin:-8px 0 16px"></div>
+        <div class="row" style="margin-bottom:16px">
+          <button class="btn ghost sm" type="button" id="socPodpowiedz">Zaproponuj opis</button>
+          <span class="small muted" id="socPodpowiedzStan" role="status">Po dodaniu pliku nagłówek, opis i hashtagi uzupełnią się same.</span>
+        </div>
         <label class="f">Nagłówek<input name="naglowek" maxlength="300" placeholder="np. Nowa realizacja: strona dla pracowni wnętrz"></label>
         <label class="f">Opis<textarea name="opis" maxlength="5000" style="min-height:8rem" placeholder="Co pokazujesz, dla kogo, jak się skontaktować…"></textarea></label>
         <label class="f">Hashtagi<input name="hashtagi" placeholder="strony internetowe, webdesign, architekt"></label>
@@ -3514,6 +3577,47 @@ views['/socjale'] = async () => {
     return lista;
   };
   form.oninput = uwagi;
+
+  // Podpowiedź z pliku. Sama wypełnia tylko puste pola i własne wcześniejsze propozycje —
+  // tego, co wpisałeś ręcznie, nie rusza, a do modelu wysyła jako notatki.
+  const POLA = ['naglowek', 'opis', 'hashtagi'];
+  const zAI = {};
+  let numerPodpowiedzi = 0;
+  const podpowiedz = async () => {
+    const numer = ++numerPodpowiedzi;
+    const stan = $('#socPodpowiedzStan');
+    const btn = $('#socPodpowiedz');
+    const plik = $('#socPlik').files[0];
+    const wlasne = (p) => form[p].value.trim() && form[p].value !== zAI[p];
+    const wskazowki = POLA.filter(wlasne).map((p) => form[p].value.trim()).join('\n');
+    if (!plik && !wskazowki) { stan.textContent = 'Dodaj plik albo wpisz kilka słów, o czym ma być post.'; return; }
+    if (POLA.every(wlasne)) { stan.textContent = 'Wszystkie pola są już wypełnione. Wyczyść to, które mam zaproponować.'; return; }
+    btn.disabled = true;
+    stan.textContent = 'Oglądam plik i piszę propozycję…';
+    let komunikat;
+    try {
+      let kadry = [];
+      if (plik) {
+        try { kadry = await socKadry(plik); } catch (err) {
+          if (!wskazowki) throw new Error(`${err.message} Wpisz w opisie kilka słów o poście i kliknij „Zaproponuj opis”.`);
+        }
+      }
+      if (numer !== numerPodpowiedzi) return;
+      const d = await api('/socjale/opis', { method: 'POST', body: {
+        kadry, wskazowki, nazwa: plik?.name, rodzaj: plik && /^video\//.test(plik.type) ? 'film' : 'zdjecie',
+      } });
+      if (numer !== numerPodpowiedzi || !form.isConnected) return;
+      POLA.forEach((p) => { if (!wlasne(p)) { form[p].value = d[p]; zAI[p] = form[p].value; } });
+      komunikat = 'Gotowe. Przeczytaj i popraw przed publikacją.';
+      uwagi();
+    } catch (err) {
+      komunikat = err.message;
+    } finally {
+      // Nowszy plik ma już własną podpowiedź — stara nie nadpisuje jej stanu.
+      if (numer === numerPodpowiedzi) { btn.disabled = false; if (komunikat) stan.textContent = komunikat; }
+    }
+  };
+  $('#socPodpowiedz').onclick = podpowiedz;
   form.querySelectorAll('[name=tryb]').forEach((r) => { r.onchange = () => { $('#socKiedy').disabled = form.tryb.value !== 'plan'; }; });
   $('#socPlik').onchange = () => {
     const plik = $('#socPlik').files[0];
@@ -3524,6 +3628,11 @@ views['/socjale'] = async () => {
       podglad.innerHTML = /^video\//.test(plik.type)
         ? `<video src="${url}" controls muted style="max-width:260px;max-height:260px;border-radius:8px"></video>`
         : `<img src="${url}" alt="" style="max-width:260px;max-height:260px;border-radius:8px">`;
+      podpowiedz();
+    } else {
+      numerPodpowiedzi += 1; // plik usunięty — spóźniona odpowiedź ma nic nie wpisać
+      $('#socPodpowiedz').disabled = false;
+      $('#socPodpowiedzStan').textContent = '';
     }
     uwagi();
   };
