@@ -3328,6 +3328,265 @@ views['/ustawienia'] = async () => {
   };
 };
 
+/* --- Socjale: jeden post na Facebook, Instagram i TikTok naraz -------------
+   Wrzucasz plik, nagłówek, opis i hashtagi, zaznaczasz kanały i klikasz.
+   Publikacja idzie w tle na serwerze — widok sam się odświeża, dopóki trwa. */
+
+const SOC_KANALY = [['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok']];
+const SOC_STATUS = {
+  zaplanowany: ['zaplanowany', ''], w_trakcie: ['publikuje się…', 'warn'], opublikowany: ['opublikowany', 'ok'],
+  czesciowo: ['częściowo', 'warn'], blad: ['błąd', 'bad'],
+};
+const socHashtagi = (t) => {
+  const widziane = new Set();
+  return String(t || '').split(/[\s,;]+/).map((x) => x.replace(/^#+/, '').replace(/[^\p{L}\p{N}_]/gu, ''))
+    .filter((x) => x && !widziane.has(x.toLowerCase()) && widziane.add(x.toLowerCase())).map((x) => `#${x}`);
+};
+const socOpis = (n, o, h) => [String(n || '').trim(), String(o || '').trim(), socHashtagi(h).join(' ')].filter(Boolean).join('\n\n');
+
+function socKartaPolaczen(st) {
+  const m = st.meta;
+  const t = st.tiktok;
+  const meta = !m.skonfigurowane
+    ? `<div class="notice warn small">Brakuje aplikacji Meta. W Railway dodaj <b>META_APP_ID</b> i <b>META_APP_SECRET</b>,
+        a w aplikacji Meta wpisz adres powrotu:<br><code style="word-break:break-all">${esc(m.redirect)}</code></div>`
+    : m.polaczone
+      ? `<p>Strona: <strong>${esc(m.strona)}</strong><br>Instagram: ${m.instagram ? `<strong>@${esc(m.instagram)}</strong>`
+          : '<span class="tag warn">brak konta firmowego podpiętego do strony</span>'}</p>
+         ${m.doWyboru.length > 1 ? `<label class="f">Zmień stronę<select id="socStrona">${m.doWyboru.map((s) =>
+            `<option value="${esc(s.id)}" ${s.name === m.strona ? 'selected' : ''}>${esc(s.name)}${s.instagram ? ` · @${esc(s.instagram)}` : ''}</option>`).join('')}</select></label>` : ''}
+         <div class="row"><button class="btn ghost sm" id="socMetaPolacz">Połącz ponownie</button>
+           <button class="btn ghost sm" id="socMetaOdlacz">Odłącz</button></div>`
+      : m.doWyboru.length
+        ? `<label class="f">Wybierz stronę firmową<select id="socStrona"><option value="">—</option>${m.doWyboru.map((s) =>
+            `<option value="${esc(s.id)}">${esc(s.name)}${s.instagram ? ` · @${esc(s.instagram)}` : ''}</option>`).join('')}</select></label>`
+        : `<p class="small muted">Zaloguj się na Facebooka i zaznacz stronę 21project oraz jej konto Instagram.</p>
+           <button class="btn sm" id="socMetaPolacz">Połącz Facebook + Instagram</button>`;
+
+  const tiktok = !t.skonfigurowane
+    ? `<div class="notice warn small">Brakuje aplikacji TikTok. W Railway dodaj <b>TIKTOK_CLIENT_KEY</b> i <b>TIKTOK_CLIENT_SECRET</b>,
+        a w aplikacji TikTok (Login Kit) wpisz adres powrotu:<br><code style="word-break:break-all">${esc(t.redirect)}</code></div>`
+    : t.polaczone && !t.wygaslo
+      ? `<p>Konto: <strong>${esc(t.nazwa || 'połączone')}</strong></p>
+         <label class="f">Jak publikować<select id="socTtTryb">
+           <option value="inbox" ${t.tryb === 'inbox' ? 'selected' : ''}>Szkic w aplikacji TikTok (klikasz „Opublikuj” w telefonie)</option>
+           <option value="direct" ${t.tryb === 'direct' ? 'selected' : ''}>Od razu na profil (wymaga zatwierdzonej aplikacji)</option>
+         </select></label>
+         <div class="row"><button class="btn ghost sm" id="socTtPolacz">Połącz ponownie</button>
+           <button class="btn ghost sm" id="socTtOdlacz">Odłącz</button></div>`
+      : `${t.wygaslo ? '<div class="notice bad small">Połączenie z TikTokiem wygasło.</div>' : ''}
+         <button class="btn sm" id="socTtPolacz">Połącz TikTok</button>`;
+
+  return `<div class="grid g2" style="margin-bottom:18px">
+    <div class="card"><h3>Facebook + Instagram</h3>${meta}</div>
+    <div class="card"><h3>TikTok</h3>${tiktok}</div>
+  </div>`;
+}
+
+function socWiersz(p) {
+  const [nazwa, klasa] = SOC_STATUS[p.status] || [p.status, ''];
+  const kanaly = p.kanaly.map((k) => {
+    const w = p.wyniki[k];
+    const etykieta = SOC_KANALY.find(([id]) => id === k)?.[1] || k;
+    if (!w) return `<span class="tag">${etykieta}</span>`;
+    if (w.ok) {
+      return `<span class="tag ok">${w.link ? `<a href="${esc(w.link)}" target="_blank" rel="noopener">${etykieta} ↗</a>` : `${etykieta} ✓`}</span>
+        ${w.uwaga ? `<div class="small muted" style="margin:4px 0">${esc(w.uwaga)}</div>` : ''}`;
+    }
+    return `<span class="tag bad">${etykieta}</span><div class="small" style="color:var(--bad);margin:4px 0">${esc(w.blad)}</div>`;
+  }).join(' ');
+  const podglad = p.adres
+    ? (/^video/.test(p.mime) ? `<video src="${esc(p.adres)}" muted preload="metadata" style="width:84px;height:84px;object-fit:cover;border-radius:6px"></video>`
+      : `<img src="${esc(p.adres)}" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:6px">`)
+    : '';
+  const ttSzkic = p.kanaly.includes('tiktok') && p.wyniki.tiktok?.ok && p.wyniki.tiktok.uwaga && p.opisPelny;
+  return `<div class="card" style="display:flex;gap:16px;align-items:flex-start">
+    ${podglad}
+    <div style="flex:1;min-width:0">
+      <div class="row" style="justify-content:space-between">
+        <strong>${esc(p.naglowek || p.plik_nazwa || 'Post bez nagłówka')}</strong>
+        <span class="tag ${klasa}">${nazwa}</span>
+      </div>
+      <p class="small muted" style="margin:4px 0 8px">${p.status === 'zaplanowany' ? `zaplanowany na ${fmtDateTime(p.zaplanowano)}`
+        : p.opublikowano ? `opublikowany ${fmtDateTime(p.opublikowano)}` : `dodany ${fmtDateTime(p.created_at)}`}</p>
+      ${p.opis ? `<p class="small" style="white-space:pre-line;margin:0 0 8px">${esc(p.opis.length > 220 ? p.opis.slice(0, 220) + '…' : p.opis)}</p>` : ''}
+      <div>${kanaly}</div>
+      <div class="row" style="margin-top:10px">
+        ${['blad', 'czesciowo'].includes(p.status) ? `<button class="btn sm" data-soc-ponow="${p.id}">Ponów nieudane</button>` : ''}
+        ${ttSzkic ? `<button class="btn ghost sm" data-soc-kopiuj="${p.id}">Kopiuj opis do TikToka</button>` : ''}
+        ${p.status !== 'w_trakcie' ? `<button class="btn ghost sm" data-soc-usun="${p.id}">${p.status === 'zaplanowany' ? 'Anuluj' : 'Usuń z listy'}</button>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+views['/socjale'] = async () => {
+  view.innerHTML = '<div class="empty">Wczytywanie…</div>';
+  const q = new URLSearchParams(location.hash.split('?')[1] || '');
+  if (q.get('polaczenie') === 'ok') toast(q.get('kanal') === 'tiktok' ? 'TikTok połączony.' : 'Facebook połączony.');
+  if (q.get('polaczenie') === 'blad') toast(`Nie udało się połączyć: ${q.get('powod') || 'nieznany powód'}`, true);
+  if (q.get('polaczenie')) history.replaceState(null, '', '#/socjale');
+
+  const [st, { posty }] = await Promise.all([api('/socjale/status'), api('/socjale/posty')]);
+  const dostepne = {
+    facebook: st.meta.polaczone,
+    instagram: st.meta.polaczone && st.meta.maInstagram,
+    tiktok: st.tiktok.polaczone && !st.tiktok.wygaslo,
+  };
+  const teraz = new Date(Date.now() - new Date().getTimezoneOffset() * 60000 + 3600000).toISOString().slice(0, 16);
+
+  view.innerHTML = `
+    <h1 class="page">Socjale</h1>
+    <p class="sub">Jeden post naraz na Facebook, Instagram i TikTok.</p>
+    ${socKartaPolaczen(st)}
+
+    <div class="card" style="margin-bottom:18px">
+      <h3>Nowy post</h3>
+      <form id="socForm">
+        <label class="f">Zdjęcie albo film<input type="file" name="plik" id="socPlik" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime"></label>
+        <div id="socPodglad" style="margin:-8px 0 16px"></div>
+        <label class="f">Nagłówek<input name="naglowek" maxlength="300" placeholder="np. Nowa realizacja: strona dla pracowni wnętrz"></label>
+        <label class="f">Opis<textarea name="opis" maxlength="5000" style="min-height:8rem" placeholder="Co pokazujesz, dla kogo, jak się skontaktować…"></textarea></label>
+        <label class="f">Hashtagi<input name="hashtagi" placeholder="strony internetowe, webdesign, architekt"></label>
+        <div class="small muted" id="socLicznik" style="margin:-8px 0 16px"></div>
+        <div class="row" style="margin-bottom:16px">
+          ${SOC_KANALY.map(([id, nazwa]) => `<label class="row" style="gap:6px;${dostepne[id] ? '' : 'opacity:.45'}">
+            <input type="checkbox" name="kanaly" value="${id}" ${dostepne[id] ? 'checked' : 'disabled'}> ${nazwa}
+            ${dostepne[id] ? '' : '<span class="small muted">(niepołączony)</span>'}</label>`).join('')}
+        </div>
+        <div class="row" style="margin-bottom:16px">
+          <label class="row" style="gap:6px"><input type="radio" name="tryb" value="teraz" checked> Opublikuj teraz</label>
+          <label class="row" style="gap:6px"><input type="radio" name="tryb" value="plan"> Zaplanuj</label>
+          <input type="datetime-local" class="inp" id="socKiedy" value="${teraz}" style="width:auto;margin:0" disabled>
+        </div>
+        <div id="socUwagi"></div>
+        <button class="btn" type="submit">Opublikuj</button>
+      </form>
+    </div>
+
+    <h3 style="margin:24px 0 10px">Posty</h3>
+    ${posty.length ? `<div class="grid">${posty.map(socWiersz).join('')}</div>` : '<div class="empty">Nie ma jeszcze żadnych postów.</div>'}`;
+
+  // Połączenia
+  const naAdres = async (sciezka) => {
+    try { const { url } = await api(sciezka); location.href = url; } catch (err) { toast(err.message, true); }
+  };
+  const po = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+  po('#socMetaPolacz', () => naAdres('/socjale/meta/connect'));
+  po('#socTtPolacz', () => naAdres('/socjale/tiktok/connect'));
+  po('#socMetaOdlacz', async () => {
+    if (!confirm('Odłączyć Facebooka i Instagrama od panelu?')) return;
+    await api('/socjale/meta/odlacz', { method: 'POST' }); render();
+  });
+  po('#socTtOdlacz', async () => {
+    if (!confirm('Odłączyć TikToka od panelu?')) return;
+    await api('/socjale/tiktok/odlacz', { method: 'POST' }); render();
+  });
+  const strona = $('#socStrona');
+  if (strona) strona.onchange = async () => {
+    if (!strona.value) return;
+    try { await api('/socjale/meta/strona', { method: 'POST', body: { pageId: strona.value } }); toast('Strona wybrana.'); render(); }
+    catch (err) { toast(err.message, true); }
+  };
+  const tryb = $('#socTtTryb');
+  if (tryb) tryb.onchange = async () => {
+    try { await api('/socjale/tiktok/tryb', { method: 'POST', body: { tryb: tryb.value } }); toast('Zapisano.'); }
+    catch (err) { toast(err.message, true); }
+  };
+
+  // Formularz: podgląd, licznik znaków i ostrzeżenia, zanim cokolwiek poleci
+  const form = $('#socForm');
+  const uwagi = () => {
+    const plik = $('#socPlik').files[0];
+    const kanaly = [...form.querySelectorAll('[name=kanaly]:checked')].map((x) => x.value);
+    const tekst = socOpis(form.naglowek.value, form.opis.value, form.hashtagi.value);
+    const tagi = socHashtagi(form.hashtagi.value).length;
+    $('#socLicznik').textContent = `${tekst.length} / 2200 znaków · ${tagi} hashtag${tagi === 1 ? '' : 'ów'}`;
+    const lista = [];
+    const film = plik && /^video\//.test(plik.type);
+    if (kanaly.includes('instagram') && !plik) lista.push('Instagram wymaga zdjęcia albo filmu.');
+    if (kanaly.includes('instagram') && plik && !film && !/jpe?g$/.test(plik.type)) lista.push('Instagram przyjmuje zdjęcia tylko w JPG.');
+    if (kanaly.includes('tiktok') && !film) lista.push('TikTok przyjmuje tylko filmy.');
+    if (tekst.length > 2200 && (kanaly.includes('instagram') || kanaly.includes('tiktok'))) lista.push('Opis jest za długi na Instagram i TikToka (limit 2200 znaków).');
+    if (tagi > 30 && kanaly.includes('instagram')) lista.push('Instagram przyjmuje najwyżej 30 hashtagów.');
+    if (plik && plik.size > 300 * 1024 * 1024) lista.push('Plik może mieć najwyżej 300 MB.');
+    $('#socUwagi').innerHTML = lista.length ? `<div class="notice warn small">${lista.map(esc).join('<br>')}</div>` : '';
+    return lista;
+  };
+  form.oninput = uwagi;
+  form.querySelectorAll('[name=tryb]').forEach((r) => { r.onchange = () => { $('#socKiedy').disabled = form.tryb.value !== 'plan'; }; });
+  $('#socPlik').onchange = () => {
+    const plik = $('#socPlik').files[0];
+    const podglad = $('#socPodglad');
+    podglad.innerHTML = '';
+    if (plik) {
+      const url = URL.createObjectURL(plik);
+      podglad.innerHTML = /^video\//.test(plik.type)
+        ? `<video src="${url}" controls muted style="max-width:260px;max-height:260px;border-radius:8px"></video>`
+        : `<img src="${url}" alt="" style="max-width:260px;max-height:260px;border-radius:8px">`;
+    }
+    uwagi();
+  };
+  uwagi();
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (uwagi().length) return toast('Popraw najpierw uwagi nad przyciskiem.', true);
+    const kanaly = [...form.querySelectorAll('[name=kanaly]:checked')].map((x) => x.value);
+    if (!kanaly.length) return toast('Zaznacz co najmniej jeden kanał.', true);
+    const dane = new FormData();
+    const plik = $('#socPlik').files[0];
+    if (plik) dane.append('plik', plik);
+    dane.append('naglowek', form.naglowek.value);
+    dane.append('opis', form.opis.value);
+    dane.append('hashtagi', form.hashtagi.value);
+    kanaly.forEach((k) => dane.append('kanaly', k));
+    if (form.tryb.value === 'plan') {
+      const kiedy = new Date($('#socKiedy').value);
+      if (Number.isNaN(kiedy.getTime())) return toast('Wybierz datę i godzinę.', true);
+      dane.append('kiedy', kiedy.toISOString());
+    } else dane.append('kiedy', 'teraz');
+
+    const btn = form.querySelector('button[type=submit]');
+    btn.disabled = true;
+    btn.textContent = plik ? 'Wgrywam plik…' : 'Wysyłam…';
+    try {
+      // Plik idzie formularzem, nie JSON-em — dlatego z pominięciem api(), ale z tym samym tokenem sesji.
+      const t = czytajToken();
+      const res = await fetch('/api/admin/socjale/posty', { method: 'POST', body: dane, headers: t ? { Authorization: `Bearer ${t}` } : {} });
+      przyjmijOdnowienie(res);
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || `Błąd ${res.status}`);
+      toast(form.tryb.value === 'plan' ? 'Post zaplanowany.' : 'Publikuję — wynik pojawi się na liście.');
+      render();
+    } catch (err) {
+      toast(err.message, true);
+      btn.disabled = false;
+      btn.textContent = 'Opublikuj';
+    }
+  };
+
+  // Lista postów
+  view.querySelectorAll('[data-soc-ponow]').forEach((b) => { b.onclick = async () => {
+    try { await api(`/socjale/posty/${b.dataset.socPonow}/ponow`, { method: 'POST' }); toast('Ponawiam nieudane kanały.'); render(); }
+    catch (err) { toast(err.message, true); }
+  }; });
+  view.querySelectorAll('[data-soc-usun]').forEach((b) => { b.onclick = async () => {
+    if (!confirm('Usunąć post z listy w panelu? Na Facebooku, Instagramie i TikToku zostanie, jeśli już tam jest.')) return;
+    try { await api(`/socjale/posty/${b.dataset.socUsun}`, { method: 'DELETE' }); render(); }
+    catch (err) { toast(err.message, true); }
+  }; });
+  view.querySelectorAll('[data-soc-kopiuj]').forEach((b) => { b.onclick = async () => {
+    const p = posty.find((x) => String(x.id) === b.dataset.socKopiuj);
+    try { await navigator.clipboard.writeText(p.opisPelny); toast('Opis skopiowany — wklej go w TikToku.'); }
+    catch { toast('Nie udało się skopiować.', true); }
+  }; });
+
+  // Dopóki coś się publikuje albo czeka na swoją godzinę — odświeżaj, ale nie w trakcie pisania posta.
+  const pisze = () => !form.naglowek.value && !form.opis.value && !form.hashtagi.value && !$('#socPlik').files.length;
+  if (posty.some((p) => ['w_trakcie', 'zaplanowany'].includes(p.status))) odswiezajCo(10, pisze);
+};
+
 /* ------------------------------- router ------------------------------- */
 
 /* Widok renderuje się tylko przy zmianie adresu, więc panel zostawiony otwarty

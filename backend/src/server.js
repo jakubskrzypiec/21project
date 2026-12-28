@@ -99,6 +99,34 @@ app.get('/api/google/callback', ipAllowlist, requireAdmin, async (req, res) => {
   }
 });
 
+/* ---------------------- Socjale: logowanie i pliki ---------------------- */
+const socjale = require('./services/socjale');
+
+// Facebook i TikTok wracają tu po zalogowaniu. Tak jak przy Google — tylko z sesją panelu.
+app.get('/api/socjale/:dostawca/callback', ipAllowlist, requireAdmin, async (req, res) => {
+  const { dostawca } = req.params;
+  if (!['meta', 'tiktok'].includes(dostawca)) return res.status(404).send('Nie ma takiego adresu.');
+  const { code, state, error, error_description: opis } = req.query;
+  if (error) return res.redirect(`/admin#/socjale?polaczenie=blad&powod=${encodeURIComponent(String(opis || error).slice(0, 200))}`);
+  try {
+    if (dostawca === 'meta') await socjale.metaCallback(String(code || ''), String(state || ''));
+    else await socjale.tiktokCallback(String(code || ''), String(state || ''));
+    logAction(`socjale.${dostawca}.connected`, clientIp(req));
+    res.redirect(`/admin#/socjale?polaczenie=ok&kanal=${dostawca}`);
+  } catch (err) {
+    res.redirect(`/admin#/socjale?polaczenie=blad&powod=${encodeURIComponent(err.message.slice(0, 200))}`);
+  }
+});
+
+// Pliki postów muszą być publiczne: Facebook i Instagram pobierają je z tego adresu.
+// Nazwy są losowe (128 bitów), więc nie da się ich zgadnąć ani wylistować.
+app.get('/media/socjale/:nazwa', (req, res) => {
+  const p = socjale.sciezkaPublicznegoPliku(req.params.nazwa);
+  if (!p) return res.status(404).end();
+  res.set({ 'Cache-Control': 'public, max-age=86400', 'X-Robots-Tag': 'noindex' });
+  res.sendFile(p);
+});
+
 /* ------------------------------- panel ---------------------------------- */
 /*
  * Panel to jeden plik JavaScript pod stałym adresem, więc po wdrożeniu przeglądarka
@@ -128,6 +156,7 @@ app.use('/api/admin/briefs', require('./routes/briefs.routes'));
 app.use('/api/admin/agents', require('./routes/agents.routes'));
 app.use('/api/admin/kampania', require('./routes/campaign.routes'));
 app.use('/api/admin/plan', require('./routes/plan.routes'));
+app.use('/api/admin/socjale', require('./routes/socjale.routes'));
 
 /*
  * Sam szkielet panelu (znaczniki, nawigacja, style) nie zawiera żadnych danych —
@@ -184,6 +213,10 @@ function schedule() {
   cron.schedule('0 8 * * *', bezpiecznie('plan na dziś', () => przyp.tikPoranny()), tz);
   cron.schedule('0 9 * * *', bezpiecznie('terminy projektów', () => przyp.tikTerminow()), tz);
   cron.schedule('15 3 * * *', bezpiecznie('sprzątanie push', () => require('./services/push').sprzataj()), tz);
+
+  // Socjale: zaplanowane posty co minutę, stare pliki z dysku raz na dobę.
+  cron.schedule('* * * * *', bezpiecznie('socjale', () => socjale.tik()), tz);
+  cron.schedule('45 3 * * *', bezpiecznie('socjale sprzątanie', () => socjale.sprzataj()), tz);
 
   // Odpowiedzi od leadów — dwa razy dziennie.
   cron.schedule('0 8,16 * * *', async () => {
