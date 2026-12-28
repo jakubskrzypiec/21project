@@ -19,6 +19,7 @@ Node.js + Express + SQLite. Bez frameworka na froncie, bez buildu — `npm insta
 | Projekty | `#/projekty` | zlecenia, etapy, zadania (domyślnie 8 kroków Twojego procesu), notatki, budżet, terminy |
 | Leady | `#/leady` | kontakty z formularza, z poczty i dodane ręcznie, historia wiadomości |
 | Wysyłka | `#/wysylka` | kolejka wiadomości, szablony, limity, lista wykluczeń |
+| Socjale | `#/socjale` | jeden post naraz na Facebook, Instagram i TikTok, z planowaniem (sekcja 7b) |
 | Ustawienia | `#/ustawienia` | połączenie z Google, status AI, kod licznika do wklejenia na stronie |
 
 Panel widzi wyłącznie jedno konto — to z `ADMIN_EMAIL`. Nie ma rejestracji ani innych ról.
@@ -183,6 +184,37 @@ Potrzebne zmienne na serwerze: `ANTHROPIC_API_KEY` (bez niego agent nie pisze) i
 Jeśli aplikacja Google jest w trybie testowym, token wygasa po 7 dniach i agent stanie — przełącz ją
 na produkcję (patrz sekcja 3). Ceny AI: kilkanaście–kilkadziesiąt zł miesięcznie przy 30 mailach dziennie;
 licznik jest na ekranie agenta.
+
+## 7b. Socjale — jeden post na Facebook, Instagram i TikTok
+
+Zakładka `#/socjale`: wrzucasz zdjęcie albo film, nagłówek, opis i hashtagi, zaznaczasz kanały
+i klikasz **Opublikuj** (albo planujesz datę). Publikacja idzie w tle, wynik każdego kanału widać
+na liście z linkiem do posta. **Ponów nieudane** wysyła tylko te kanały, które nie przeszły.
+
+Jak to działa: plik ląduje w `DATA_DIR/socjale` pod losową nazwą i jest publiczny pod
+`/media/socjale/<nazwa>`, bo Facebook i Instagram pobierają go z tego adresu. TikTok dostaje plik
+bezpośrednio. Pliki opublikowanych postów znikają z dysku po 14 dniach (wpis i linki zostają).
+
+Ograniczenia platform:
+- Facebook: tylko **strona firmowa**, nie profil prywatny.
+- Instagram: konto **firmowe lub twórcy**, podpięte do tej strony. Zdjęcia tylko w **JPG**, opis do 2200 znaków, do 30 hashtagów.
+- TikTok: tylko filmy. Domyślnie film trafia do skrzynki w aplikacji TikTok (opis wklejasz tam przyciskiem
+  „Kopiuj opis do TikToka”). Tryb „od razu na profil” działa publicznie dopiero po zatwierdzeniu aplikacji przez TikTok.
+
+Konfiguracja Meta (raz):
+1. <https://developers.facebook.com> → **Create app** → typ **Business**.
+2. Dodaj produkt **Facebook Login for Business**; w ustawieniach wpisz *Valid OAuth Redirect URI*:
+   `https://panel.21project.pl/api/socjale/meta/callback`.
+3. Instagram przełącz na konto firmowe i połącz go ze stroną 21project (ustawienia strony → Konta powiązane).
+4. W Railway dodaj `META_APP_ID` i `META_APP_SECRET` (Ustawienia aplikacji → Podstawowe), redeploy.
+5. Panel → Socjale → **Połącz Facebook + Instagram**, zaznacz stronę i konto Instagram.
+   Aplikacja może zostać w trybie deweloperskim — publikujesz na własne konta, więc weryfikacja Meta nie jest potrzebna.
+
+Konfiguracja TikTok (raz):
+1. <https://developers.tiktok.com> → **Manage apps** → nowa aplikacja; dodaj **Login Kit** i **Content Posting API**.
+2. Redirect URI: `https://panel.21project.pl/api/socjale/tiktok/callback`; zakresy `user.info.basic`, `video.upload`, `video.publish`.
+3. W Railway dodaj `TIKTOK_CLIENT_KEY` i `TIKTOK_CLIENT_SECRET`, redeploy.
+4. Panel → Socjale → **Połącz TikTok**.
 
 ## 8. Wdrożenie na serwer
 

@@ -452,6 +452,28 @@ function migrate() {
       seen_at TEXT NOT NULL
     );
   `));
+
+  // Socjale: jeden post na kilka kanałów naraz. Wynik każdego kanału osobno (JSON).
+  krok('social_posts', () => db.exec(`
+    CREATE TABLE IF NOT EXISTS social_posts (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      created_at   TEXT NOT NULL,
+      updated_at   TEXT NOT NULL,
+      naglowek     TEXT,
+      opis         TEXT,
+      hashtagi     TEXT,
+      plik         TEXT,            -- losowa nazwa w DATA_DIR/socjale (NULL po sprzątaniu)
+      plik_nazwa   TEXT,            -- oryginalna nazwa pliku
+      mime         TEXT,
+      rozmiar      INTEGER,
+      kanaly       TEXT NOT NULL,   -- ["facebook","instagram","tiktok"]
+      zaplanowano  TEXT NOT NULL,
+      status       TEXT NOT NULL,   -- zaplanowany | w_trakcie | opublikowany | czesciowo | blad
+      wyniki       TEXT NOT NULL DEFAULT '{}',
+      opublikowano TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_social_status ON social_posts(status, zaplanowano);
+  `));
 }
 
 function init() {
